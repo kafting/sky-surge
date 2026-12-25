@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sky Surge" />
+    <meta name="theme-color" content="#0b1022" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Sky Surge — 3D Arcade</title>
+  </head>
+  <body>
+    <div id="app-shell">
+      <div id="phone-stage">
+        <canvas id="game-canvas" aria-label="Sky Surge 3D Canvas"></canvas>
+        <div id="speed-lines" aria-hidden="true"></div>
+        <div id="surge-vignette" aria-hidden="true"></div>
+        <div id="danger-vignette" aria-hidden="true"></div>
+        <div id="flash-overlay" aria-hidden="true"></div>
+        <div id="popup-layer" aria-hidden="true"></div>
+
+        <!-- ZONE BANNER -->
+        <div id="zone-banner" class="zone-banner hidden" aria-live="polite">
+          <span class="zone-eyebrow" id="zone-banner-eyebrow">BÖLGE 1</span>
+          <strong class="zone-name" id="zone-banner-name">Şafak Kalesi</strong>
+          <span class="zone-sub hidden" id="zone-banner-sub">⚡ BAZ HIZ ARTTI!</span>
+        </div>
+
+        <!-- MISSION / RANK TOAST -->
+        <div id="toast-banner" class="toast-banner hidden" aria-live="polite">
+          <span class="toast-icon">★</span>
+          <div class="toast-body">
+            <span class="toast-title" id="toast-title">Görev Tamamlandı!</span>
+            <span class="toast-sub" id="toast-sub">+60 ◆</span>
+          </div>
+        </div>
+
+        <!-- TITLE SCREEN -->
+        <section id="screen-title" class="screen-overlay screen-title">
+          <div class="title-top-bar" data-ui>
+            <div class="title-left-pills">
+              <div class="pill-stat gem-pill" id="title-gems-pill">
+                <span class="gem-icon">◆</span>
+                <span id="title-gems-val">0</span>
+              </div>
+              <div class="pill-stat rank-pill" id="title-rank-pill">
+                <span class="rank-star">★</span>
+                <span id="title-rank-val">Lv.1</span>
+              </div>
+            </div>
+            <div class="title-top-actions">
+              <button class="pill-rgb-btn" id="btn-rgb-cycle" type="button" data-ui aria-label="RGB Mode">
+                <span class="rgb-dot" id="rgb-dot"></span>
+                <span id="lbl-rgb-pill">Tam RGB</span>
+              </button>
+              <button class="icon-btn" id="btn-guide" type="button" data-ui aria-label="How to play">
+                <span style="font-size:17px;font-weight:900;">?</span>
+              </button>
+              <button class="icon-btn" id="btn-missions" type="button" data-ui aria-label="Missions">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+                <span class="notif-dot hidden" id="dot-missions"></span>
+              </button>
+              <button class="icon-btn" id="btn-settings" type="button" data-ui aria-label="Settings">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="title-logo-wrap">
+            <h1 class="game-logo">
+              <span class="logo-sky">SKY</span>
+              <span class="logo-surge">SURGE</span>
+            </h1>
+            <p class="title-best-line" id="title-best-line">EN İYİ: 0</p>
+          </div>
+
+          <div class="title-bottom-dock" data-ui>
+            <div class="upgrade-strip" id="title-upgrade-strip" data-ui></div>
+            <button class="btn-play" id="btn-play" type="button" data-ui>
+              <span class="btn-play-glow"></span>
+              <span class="btn-play-text" id="lbl-play">OYNA</span>
+            </button>
+            <div class="title-secondary-row">
+              <button class="btn-glass" id="btn-hangar" type="button" data-ui>
+                <span class="btn-glass-icon">✦</span>
+                <span id="lbl-hangar">HANGAR</span>
+                <span class="notif-dot hidden" id="dot-hangar"></span>
+              </button>
+              <button class="btn-glass" id="btn-missions-dock" type="button" data-ui>
+                <span class="btn-glass-icon">◎</span>
+                <span id="lbl-missions-dock">GÖREVLER</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GAMEPLAY HUD (Minimalist & Breathable Subway Surfers Layout) -->
+        <section id="screen-hud" class="screen-overlay screen-hud hidden">
+          <div class="hud-top">
+            <div class="hud-left-clean">
+              <div class="pill-stat gem-pill hud-gem-pill">
+                <span class="active-color-dot" id="hud-color-dot"></span>
+                <span id="hud-gems">0</span>
+              </div>
+              <div class="hud-mini-surge">
+                <div class="hud-surge-fill" id="hud-surge-fill"></div>
+              </div>
+            </div>
+            <div class="hud-right-clean">
+              <div class="hud-score-clean">
+                <span id="hud-score">0</span>
+                <span class="hud-combo-mini hidden" id="hud-combo">x2</span>
+              </div>
+              <button class="icon-btn hud-pause-btn" id="btn-pause" type="button" data-ui aria-label="Pause">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="hud-powerups hud-powerups-bottom" id="hud-powerups"></div>
+
+          <div class="hud-tutorial hidden" id="hud-tutorial">
+            <span id="lbl-hud-tutorial">◀ ▶ Şerit  •  ▲ Zıpla  •  ▼ Eğil</span>
+          </div>
+        </section>
+
+        <!-- HANGAR SCREEN -->
+        <section id="screen-hangar" class="screen-overlay screen-hangar hidden" data-ui>
+          <div class="hangar-top">
+            <button class="icon-btn" id="btn-hangar-back" type="button" data-ui aria-label="Back">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <h2 class="hangar-title" id="lbl-hangar-title">HANGAR</h2>
+            <div class="pill-stat gem-pill">
+              <span class="gem-icon">◆</span>
+              <span id="hangar-gems-val">0</span>
+            </div>
+          </div>
+
+          <div class="hangar-spin-hint" id="lbl-hangar-spin">Döndürmek için gemiyi kaydır</div>
+
+          <div class="hangar-bottom-card" data-ui>
+            <div class="hangar-tabs" data-ui>
+              <button class="hangar-tab active" id="tab-hangar-ships" type="button" data-ui>GEMİLER (12)</button>
+              <button class="hangar-tab" id="tab-hangar-trails" type="button" data-ui>İZLER (6)</button>
+            </div>
+
+            <div class="hangar-ship-header">
+              <div>
+                <h3 class="hangar-ship-name" id="hangar-ship-name">Valkyrie</h3>
+                <p class="hangar-ship-tag" id="hangar-ship-tag">Dengeli Beyaz Delta Glider</p>
+              </div>
+              <span class="hangar-ship-status" id="hangar-ship-status">SEÇİLİ</span>
+            </div>
+
+            <div class="hangar-perk-badge" id="hangar-ship-perk">✦ Standart Dengeli Uçuş</div>
+
+            <div class="hangar-strip" id="hangar-strip" role="listbox" aria-label="Items"></div>
+
+            <button class="btn-play btn-hangar-action" id="btn-hangar-action" type="button" data-ui>
+              <span class="btn-play-text" id="lbl-hangar-action">SEÇ</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- PAUSE MODAL -->
+        <section id="screen-pause" class="modal-overlay hidden" data-ui>
+          <div class="modal-card">
+            <h2 class="modal-title" id="lbl-pause-title">DURAKLATILDI</h2>
+            <div class="pause-stats">
+              <div class="mini-stat">
+                <span class="mini-stat-label" id="lbl-pause-score">SKOR</span>
+                <strong class="mini-stat-val" id="pause-score-val">0</strong>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" id="lbl-pause-dist">MESAFE</span>
+                <strong class="mini-stat-val" id="pause-dist-val">0m</strong>
+              </div>
+            </div>
+            <div class="modal-stack">
+              <button class="btn-play" id="btn-resume" type="button" data-ui>
+                <span class="btn-play-text" id="lbl-resume">DEVAM ET</span>
+              </button>
+              <button class="btn-glass btn-full" id="btn-pause-restart" type="button" data-ui>
+                <span id="lbl-pause-restart">YENİDEN BAŞLA</span>
+              </button>
+              <button class="btn-glass btn-full btn-subtle" id="btn-pause-guide" type="button" data-ui>
+                <span id="lbl-pause-guide">OYUN REHBERİ</span>
+              </button>
+              <button class="btn-glass btn-full btn-subtle" id="btn-pause-home" type="button" data-ui>
+                <span id="lbl-pause-home">ANA MENÜ</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GAME OVER MODAL -->
+        <section id="screen-gameover" class="modal-overlay hidden" data-ui>
+          <div class="modal-card gameover-card">
+            <span class="new-best-badge hidden" id="go-new-best">YENİ REKOR!</span>
+            <h2 class="modal-title" id="lbl-go-title">UÇUŞ BİTTİ</h2>
+            <div class="go-score-big" id="go-score-val">0</div>
+            <div class="go-best-sub" id="go-best-val">EN İYİ: 0</div>
+
+            <div class="go-grid">
+              <div class="mini-stat">
+                <span class="mini-stat-label" id="lbl-go-dist">MESAFE</span>
+                <strong class="mini-stat-val" id="go-dist-val">0m</strong>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" id="lbl-go-gems">KRİSTAL</span>
+                <strong class="mini-stat-val go-gem-val">+0 ◆</strong>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" id="lbl-go-combo">MAKS. KOMBO</span>
+                <strong class="mini-stat-val" id="go-combo-val">x1</strong>
+              </div>
+            </div>
+
+            <div class="modal-stack">
+              <button class="btn-play" id="btn-retry" type="button" data-ui>
+                <span class="btn-play-glow"></span>
+                <span class="btn-play-text" id="lbl-retry">TEKRAR OYNA</span>
+              </button>
+              <div class="title-secondary-row">
+                <button class="btn-glass" id="btn-go-hangar" type="button" data-ui>
+                  <span class="btn-glass-icon">✦</span>
+                  <span id="lbl-go-hangar">HANGAR</span>
+                  <span class="notif-dot hidden" id="dot-go-hangar"></span>
+                </button>
+                <button class="btn-glass" id="btn-go-home" type="button" data-ui>
+                  <span id="lbl-go-home">ANA MENÜ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MISSIONS MODAL -->
+        <section id="modal-missions" class="modal-overlay hidden" data-ui>
+          <div class="modal-card modal-scroll">
+            <div class="modal-header-row">
+              <h2 class="modal-title" id="lbl-missions-title">GÖREVLER</h2>
+              <button class="icon-btn icon-btn-sm" id="btn-missions-close" type="button" data-ui aria-label="Close">✕</button>
+            </div>
+
+            <div class="rank-header-card" id="missions-rank-card">
+              <div class="rank-top">
+                <span class="rank-badge-num" id="rank-badge-num">Lv.1</span>
+                <div class="rank-text">
+                  <span class="rank-eyebrow" id="lbl-rank-eyebrow">PİLOT RÜTBESİ</span>
+                  <strong class="rank-title" id="rank-title-text">Çaylak Pilot</strong>
+                </div>
+                <span class="rank-reward-pill">+120 ◆</span>
+              </div>
+              <div class="mission-bar"><div class="mission-fill rank-fill" id="rank-fill" style="width:0%"></div></div>
+              <span class="mission-progress" id="rank-progress-text">0 / 3</span>
+            </div>
+
+            <div class="missions-list" id="missions-list"></div>
+          </div>
+        </section>
+
+        <!-- GUIDE MODAL (OYUN REHBERİ) -->
+        <section id="modal-guide" class="modal-overlay hidden" data-ui>
+          <div class="modal-card modal-scroll">
+            <div class="modal-header-row">
+              <h2 class="modal-title" id="lbl-guide-title">OYUN REHBERİ</h2>
+              <button class="icon-btn icon-btn-sm" id="btn-guide-close" type="button" data-ui aria-label="Close">✕</button>
+            </div>
+
+            <div class="guide-section">
+              <h3 class="guide-heading" id="lbl-g-s1-title">1. Tehlike mi, Dost mu?</h3>
+              <div class="guide-item g-danger">
+                <span class="guide-dot dot-red"></span>
+                <p id="lbl-g-s1-danger"></p>
+              </div>
+              <div class="guide-item g-safe">
+                <span class="guide-dot dot-cyan"></span>
+                <p id="lbl-g-s1-safe"></p>
+              </div>
+              <div class="guide-item g-portal">
+                <span class="guide-dot dot-green"></span>
+                <p id="lbl-g-s1-portal"></p>
+              </div>
+            </div>
+
+            <div class="guide-section">
+              <h3 class="guide-heading" id="lbl-g-s2-title">2. Nasıl Hızlanırsın?</h3>
+              <p class="guide-copy" id="lbl-g-s2-body"></p>
+            </div>
+
+            <div class="guide-section">
+              <h3 class="guide-heading" id="lbl-g-s3-title">3. Kontroller</h3>
+              <p class="guide-copy" id="lbl-g-s3-body"></p>
+            </div>
+
+            <div class="guide-section">
+              <h3 class="guide-heading" id="lbl-g-s4-title">4. Güçlendiriciler</h3>
+              <p class="guide-copy" id="lbl-g-s4-body"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS MODAL -->
+        <section id="modal-settings" class="modal-overlay hidden" data-ui>
+          <div class="modal-card modal-scroll">
+            <div class="modal-header-row">
+              <h2 class="modal-title" id="lbl-settings-title">AYARLAR</h2>
+              <button class="icon-btn icon-btn-sm" id="btn-settings-close" type="button" data-ui aria-label="Close">✕</button>
+            </div>
+
+            <div class="settings-list">
+              <div class="setting-row">
+                <span id="lbl-set-sound">Ses Efektleri</span>
+                <button class="toggle-pill" id="tog-sound" type="button" data-ui><span class="toggle-knob"></span></button>
+              </div>
+              <div class="setting-row">
+                <span id="lbl-set-music">Müzik Ritmi</span>
+                <button class="toggle-pill" id="tog-music" type="button" data-ui><span class="toggle-knob"></span></button>
+              </div>
+              <div class="setting-row">
+                <span id="lbl-set-haptics">Titreşim</span>
+                <button class="toggle-pill" id="tog-haptics" type="button" data-ui><span class="toggle-knob"></span></button>
+              </div>
+              <div class="setting-row">
+                <span id="lbl-set-quality">Grafik Kalitesi</span>
+                <div class="seg-control" data-ui>
+                  <button class="seg-btn" id="btn-q-high" type="button" data-ui>Yüksek</button>
+                  <button class="seg-btn" id="btn-q-bal" type="button" data-ui>Dengeli</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <span id="lbl-set-rgb">RGB Yol</span>
+                <button class="pill-rgb-btn" id="btn-set-rgb" type="button" data-ui>
+                  <span class="rgb-dot" id="rgb-dot-set"></span>
+                  <span id="lbl-set-rgb-val">Tam RGB</span>
+                </button>
+              </div>
+              <div class="setting-row">
+                <span id="lbl-set-lang">Dil</span>
+                <button class="pill-lang-btn" id="btn-open-lang" type="button" data-ui>
+                  <span class="lang-code-badge" id="lang-current-code">TR</span>
+                  <span id="lang-current-name">Türkçe</span>
+                  <span class="lang-chevron">▾</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-footer">
+              <button class="btn-glass btn-full btn-subtle" id="btn-privacy" type="button" data-ui>
+                <span id="lbl-privacy">Gizlilik Politikası</span>
+              </button>
+              <button class="btn-glass btn-full btn-danger-soft" id="btn-reset-save" type="button" data-ui>
+                <span id="lbl-reset-save">İlerlemeyi Sıfırla</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 16-LANGUAGE PICKER MODAL -->
+        <section id="modal-language" class="modal-overlay hidden" data-ui>
+          <div class="modal-card modal-scroll">
+            <div class="modal-header-row">
+              <h2 class="modal-title" id="lbl-lang-modal-title">DİL</h2>
+              <button class="icon-btn icon-btn-sm" id="btn-lang-close" type="button" data-ui aria-label="Close">✕</button>
+            </div>
+            <button class="btn-lang-auto" id="btn-lang-auto" type="button" data-ui>
+              <span class="lang-auto-icon">🌐</span>
+              <span id="lbl-lang-auto">Otomatik (Cihaz)</span>
+              <span class="lang-auto-detected" id="lbl-lang-auto-detected">TR</span>
+            </button>
+            <div class="language-grid" id="language-grid" role="listbox" aria-label="Languages"></div>
+          </div>
+        </section>
+
+        <!-- PRIVACY MODAL -->
+        <section id="modal-privacy" class="modal-overlay hidden" data-ui>
+          <div class="modal-card">
+            <div class="modal-header-row">
+              <h2 class="modal-title" id="lbl-privacy-title">GİZLİLİK</h2>
+              <button class="icon-btn icon-btn-sm" id="btn-privacy-close" type="button" data-ui aria-label="Close">✕</button>
+            </div>
+            <p class="privacy-copy" id="lbl-privacy-body">
+              Sky Surge hiçbir kişisel verinizi toplamaz, izlemez veya üçüncü taraflarla paylaşmaz. Skor, kristal ve ayarlarınız yalnızca cihazınızda yerel olarak saklanır.
+            </p>
+            <p class="privacy-meta">Sky Surge v2.0.0 • App Store Ready</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Subtle Desktop Control Legend (hidden on mobile) -->
+      <aside class="desktop-legend" aria-label="Controls">
+        <div class="legend-title">SKY SURGE</div>
+        <div class="legend-row"><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> <span id="lbl-ctrl-steer">Yön</span></div>
+        <div class="legend-row"><kbd>Space</kbd> / <kbd>↑</kbd> <span id="lbl-ctrl-jump">Zıpla</span></div>
+        <div class="legend-row"><kbd>Esc</kbd> / <kbd>P</kbd> <span id="lbl-ctrl-pause">Duraklat</span></div>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

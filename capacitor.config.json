@@ -1,0 +1,19 @@
+{
+  "appId": "com.lunestudio.skySurge",
+  "appName": "Sky Surge",
+  "webDir": "dist",
+  "backgroundColor": "#0b0d24",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}
