@@ -5,3 +5,11 @@ ios/App/build/
 .DS_Store
 store_screenshots/
 *.log
+*.jks
+*.keystore
+*.apk
+*.idsig
+android/local.properties
+android/app/build/
+android/.gradle/
+android/build/

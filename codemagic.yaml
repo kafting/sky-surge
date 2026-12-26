@@ -25,8 +25,9 @@ workflows:
           pod install
       - name: Set iOS build number
         script: |
+          BUILD_NUM=$((PROJECT_BUILD_NUMBER + 10))
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $PROJECT_BUILD_NUMBER" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" ios/App/App/Info.plist
       - name: Set up code signing on Xcode project
         script: xcode-project use-profiles --project ios/App/App.xcodeproj
       - name: Build iOS IPA

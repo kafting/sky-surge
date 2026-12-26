@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sky Surge</string>
+    <string name="title_activity_main">Sky Surge</string>
+    <string name="package_name">com.lunestudio.skySurge</string>
+    <string name="custom_url_scheme">com.lunestudio.skySurge</string>
+</resources>

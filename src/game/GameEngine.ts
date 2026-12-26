@@ -179,7 +179,7 @@ export class GameEngine {
       alpha: false,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = IS_IOS ? 1.16 : 1.12;
+    this.renderer.toneMappingExposure = IS_MOBILE ? 1.16 : 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
@@ -192,7 +192,7 @@ export class GameEngine {
     this.camera = new THREE.PerspectiveCamera(68, 9 / 19.5, 0.1, 320);
     this.camera.position.copy(this.camPos);
 
-    if (!IS_IOS) {
+    if (!IS_MOBILE) {
       const rt = new THREE.WebGLRenderTarget(390, 844, {
         type: THREE.HalfFloatType,
         samples: 0,
@@ -358,7 +358,7 @@ export class GameEngine {
         : Math.min(dpr, 1.25);
     this.renderer.setPixelRatio(ratio);
     this.composer?.setPixelRatio(ratio);
-    this.useBloom = !IS_IOS && q === 'high' && this.composer !== null;
+    this.useBloom = !IS_MOBILE && q === 'high' && this.composer !== null;
   }
 
   public cycleRgbMode(): RgbMode {
