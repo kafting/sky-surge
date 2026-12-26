@@ -6,7 +6,6 @@ import * as THREE from 'three';
  */
 export function createCyberEnvMap(renderer: THREE.WebGLRenderer): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x0c1030);
@@ -65,6 +64,14 @@ export function createCyberEnvMap(renderer: THREE.WebGLRenderer): THREE.Texture 
   envScene.add(backPanel);
 
   const rt = pmrem.fromScene(envScene, 0.03);
+  envScene.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      const mat = obj.material;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else mat.dispose();
+    }
+  });
   pmrem.dispose();
   return rt.texture;
 }

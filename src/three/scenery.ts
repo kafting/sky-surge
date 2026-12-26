@@ -218,7 +218,13 @@ export class SceneryManager {
       uPhase: { value: 0 },
     };
 
-    const geo = new THREE.PlaneGeometry(210, 230, 84, 96);
+    const isMobile =
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    const segX = isMobile ? 44 : 72;
+    const segZ = isMobile ? 52 : 84;
+    const geo = new THREE.PlaneGeometry(210, 230, segX, segZ);
     geo.rotateX(-Math.PI / 2);
 
     const mat = new THREE.ShaderMaterial({

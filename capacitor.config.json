@@ -7,8 +7,7 @@
     "contentInset": "never",
     "allowsLinkPreview": false,
     "scrollEnabled": false,
-    "preferredContentMode": "mobile",
-    "limitsNavigationsToAppBoundDomains": true
+    "preferredContentMode": "mobile"
   },
   "plugins": {
     "StatusBar": {

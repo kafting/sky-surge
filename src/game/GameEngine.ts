@@ -57,6 +57,14 @@ export interface EngineCallbacks {
   onColorChange?: (colorCss: string, isRainbow: boolean) => void;
 }
 
+const IS_IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+const IS_MOBILE =
+  IS_IOS ||
+  (typeof navigator !== 'undefined' && /Android|Mobi/i.test(navigator.userAgent));
+
 const ROAD_LIMIT_X = 2.95;
 const GRAVITY = 38;
 const JUMP_VEL = 13.5;
@@ -71,8 +79,8 @@ export class GameEngine {
   private readonly stage: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly composer: EffectComposer;
-  private readonly bloomPass: UnrealBloomPass;
+  private readonly composer: EffectComposer | null = null;
+  private readonly bloomPass: UnrealBloomPass | null = null;
   private useBloom = true;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
@@ -171,24 +179,30 @@ export class GameEngine {
       alpha: false,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = IS_IOS ? 1.16 : 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.environment = createCyberEnvMap(this.renderer);
+    try {
+      this.scene.environment = createCyberEnvMap(this.renderer);
+    } catch {
+      // Graceful fallback if PMREM env-map generation fails on constrained GPUs
+    }
 
     this.camera = new THREE.PerspectiveCamera(68, 9 / 19.5, 0.1, 320);
     this.camera.position.copy(this.camPos);
 
-    const rt = new THREE.WebGLRenderTarget(390, 844, {
-      type: THREE.HalfFloatType,
-      samples: 0,
-    });
-    this.composer = new EffectComposer(this.renderer, rt);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(390, 844), 0.35, 0.44, 0.82);
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    if (!IS_IOS) {
+      const rt = new THREE.WebGLRenderTarget(390, 844, {
+        type: THREE.HalfFloatType,
+        samples: 0,
+      });
+      this.composer = new EffectComposer(this.renderer, rt);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(390, 844), 0.35, 0.44, 0.82);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    }
 
     this.applyQuality(save.settings.quality);
 
@@ -307,6 +321,8 @@ export class GameEngine {
 
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     window.addEventListener('blur', this.onWindowBlur);
+    this.canvas.addEventListener('webglcontextlost', this.onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
 
     this.lastTs = performance.now();
     this.loop(this.lastTs);
@@ -318,7 +334,9 @@ export class GameEngine {
     this.input.destroy();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     window.removeEventListener('blur', this.onWindowBlur);
-    this.composer.dispose();
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored, false);
+    this.composer?.dispose();
     this.renderer.dispose();
   }
 
@@ -331,10 +349,16 @@ export class GameEngine {
 
   public applyQuality(q: GraphicsQuality): void {
     const dpr = window.devicePixelRatio || 1;
-    const ratio = q === 'high' ? Math.min(dpr, 2) : Math.min(dpr, 1.25);
+    const ratio = IS_MOBILE
+      ? q === 'high'
+        ? Math.min(dpr, 1.5)
+        : Math.min(dpr, 1.15)
+      : q === 'high'
+        ? Math.min(dpr, 2)
+        : Math.min(dpr, 1.25);
     this.renderer.setPixelRatio(ratio);
-    this.composer.setPixelRatio(ratio);
-    this.useBloom = q === 'high';
+    this.composer?.setPixelRatio(ratio);
+    this.useBloom = !IS_IOS && q === 'high' && this.composer !== null;
   }
 
   public cycleRgbMode(): RgbMode {
@@ -680,8 +704,8 @@ export class GameEngine {
     this.containerW = w;
     this.containerH = h;
     this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
-    this.bloomPass.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
     const aspect = w / h;
     this.camera.aspect = aspect;
     this.baseFov = aspect < 0.6 ? 68 : aspect < 0.8 ? 62 : 56;
@@ -695,6 +719,15 @@ export class GameEngine {
 
   private onWindowBlur = (): void => {
     if (this.state === 'PLAYING') this.pause();
+  };
+
+  private onContextLost = (e: Event): void => {
+    e.preventDefault();
+    if (this.state === 'PLAYING') this.pause();
+  };
+
+  private onContextRestored = (): void => {
+    this.handleResize();
   };
 
   private emitHud(): void {
@@ -722,7 +755,7 @@ export class GameEngine {
   }
 
   private renderScene(): void {
-    if (this.useBloom) this.composer.render();
+    if (this.useBloom && this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }
 
