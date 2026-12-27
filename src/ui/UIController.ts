@@ -87,6 +87,12 @@ export class UIController {
       this.click();
       this.engine.startGame();
     });
+    document.getElementById('btn-revive')!.addEventListener('click', () => {
+      this.click();
+      if (this.engine.reviveRun()) {
+        this.refreshMeta();
+      }
+    });
     document.getElementById('btn-retry')!.addEventListener('click', () => {
       this.click();
       this.engine.startGame();
@@ -538,6 +544,10 @@ export class UIController {
     document.getElementById('go-dist-val')!.textContent = `${Math.floor(stats.distance)}m`;
     document.querySelector('.go-gem-val')!.textContent = `+${stats.gems} ◆`;
     document.getElementById('go-combo-val')!.textContent = `x${stats.maxCombo}`;
+    const reviveBtn = document.getElementById('btn-revive') as HTMLButtonElement;
+    const reviveCost = this.engine.getReviveCost();
+    document.getElementById('lbl-revive')!.textContent = `⚡ ${s.resume} • ${reviveCost} ◆`;
+    reviveBtn.disabled = !this.engine.canRevive();
     this.refreshMeta();
   }
 
@@ -561,13 +571,15 @@ export class UIController {
   }
 
   public onPopup(ev: FloatingPopupEvent): void {
+    // Keep at most 1 clean centered popup at a time so text never stacks or confuses
+    this.popupLayer.innerHTML = '';
     const el = document.createElement('div');
     el.className = `float-popup pop-${ev.kind}`;
     el.textContent = ev.text;
     el.style.left = `${ev.x}px`;
     el.style.top = `${ev.y}px`;
     this.popupLayer.appendChild(el);
-    window.setTimeout(() => el.remove(), 920);
+    window.setTimeout(() => el.remove(), 1400);
   }
 
   public showToast(toast: MissionToastEvent): void {

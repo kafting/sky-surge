@@ -3,7 +3,7 @@ import { PowerUpType, RgbMode } from '../types';
 import { BALL_COLORS, BallColorIndex, pickDifferentColor } from '../data/ballColors';
 import { RoadCurve } from './roadCurve';
 import { RGB_MODES, sampleRgbColor } from './rgbSpectrum';
-import { createGlowTexture, createRampTexture, createShadowBlobTexture } from './textures';
+import { createBoostTexture, createGlowTexture, createRampTexture, createShadowBlobTexture } from './textures';
 
 export const TRACK_WIDTH = 7.2;
 const ROAD_Z_START = 14;
@@ -191,6 +191,10 @@ export interface ColorOrb {
   y: number;
   z: number;
   active: boolean;
+  isWall: boolean;
+  halfW: number;
+  height: number;
+  halfD: number;
 }
 
 export interface ColorGate {
@@ -202,6 +206,15 @@ export interface ColorGate {
 
 export interface LaunchRamp {
   mesh: THREE.Object3D;
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+  triggered: boolean;
+}
+
+export interface BoostPad {
+  mesh: THREE.Group;
   x: number;
   z: number;
   halfW: number;
@@ -226,11 +239,19 @@ interface SideFinPair {
   hueOffset: number;
 }
 
+interface TunnelArch {
+  group: THREE.Group;
+  mat: THREE.MeshBasicMaterial;
+  z: number;
+  hueOffset: number;
+}
+
 export class TrackManager {
   public readonly group = new THREE.Group();
   public orbs: ColorOrb[] = [];
   public gates: ColorGate[] = [];
   public ramps: LaunchRamp[] = [];
+  public boostPads: BoostPad[] = [];
   public powerUps: PowerUpItem[] = [];
 
   private readonly roadGeo: THREE.BufferGeometry;
@@ -247,11 +268,43 @@ export class TrackManager {
   };
   private readonly zList: Float32Array;
   private readonly sideFins: SideFinPair[] = [];
+  private readonly tunnelArches: TunnelArch[] = [];
 
-  private readonly orbGeo = new THREE.SphereGeometry(0.56, 28, 22);
+  private readonly wallGeo = new THREE.BoxGeometry(1.72, 1.75, 1.05);
+  private readonly wallEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.72, 1.75, 1.05));
+  private readonly wallBaseGeo = new THREE.BoxGeometry(1.82, 0.14, 1.15);
+  private readonly wallShadowGeo = new THREE.PlaneGeometry(2.15, 1.45);
+  private readonly wallGlowGeo = new THREE.PlaneGeometry(2.9, 2.0);
+
+  private readonly longWallGeo = new THREE.BoxGeometry(1.88, 2.35, 4.55);
+  private readonly longWallEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.88, 2.35, 4.55));
+  private readonly longWallTopGeo = new THREE.BoxGeometry(1.94, 0.14, 4.58);
+  private readonly longWallBaseGeo = new THREE.BoxGeometry(1.98, 0.14, 4.62);
+  private readonly longWallShadowGeo = new THREE.PlaneGeometry(2.35, 4.9);
+  private readonly longWallGlowGeo = new THREE.PlaneGeometry(3.1, 5.2);
+
+  private readonly hurdleGeo = new THREE.BoxGeometry(6.2, 1.02, 0.96);
+  private readonly hurdleEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(6.2, 1.02, 0.96));
+  private readonly hurdleTopGeo = new THREE.BoxGeometry(6.26, 0.12, 1.0);
+  private readonly hurdleBaseGeo = new THREE.BoxGeometry(6.32, 0.12, 1.06);
+  private readonly hurdleShadowGeo = new THREE.PlaneGeometry(6.5, 1.45);
+  private readonly hurdleGlowGeo = new THREE.PlaneGeometry(6.9, 2.0);
+
+  private readonly cubeGeo = new THREE.BoxGeometry(0.98, 0.98, 0.98);
+  private readonly cubeEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.98, 0.98, 0.98));
   private readonly orbRingGeo = new THREE.RingGeometry(0.57, 0.62, 32);
   private readonly orbShadowGeo = new THREE.PlaneGeometry(1.18, 1.18);
   private readonly orbGlowGeo = new THREE.PlaneGeometry(1.85, 1.85);
+  private readonly wallBaseMat = new THREE.MeshStandardMaterial({
+    color: 0x10162b,
+    metalness: 0.85,
+    roughness: 0.22,
+  });
+  private readonly edgeLineMat = new THREE.LineBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.85,
+  });
   private readonly orbMats: THREE.MeshPhysicalMaterial[];
   private readonly orbRingMats: THREE.MeshBasicMaterial[];
   private readonly orbGlowMats: THREE.MeshBasicMaterial[];
@@ -275,6 +328,10 @@ export class TrackManager {
     roughness: 0.24,
   });
 
+  private readonly boostTex: THREE.CanvasTexture;
+  private readonly boostPadMat: THREE.MeshStandardMaterial;
+  private readonly boostRailMat: THREE.MeshStandardMaterial;
+
   private readonly glowTex: THREE.CanvasTexture;
   private readonly tmpColor = new THREE.Color();
 
@@ -285,6 +342,7 @@ export class TrackManager {
   private generatedDistance = 0;
   private scrollDist = 0;
   private time = 0;
+  private currentSpeed = 18.5;
 
   constructor() {
     this.glowTex = createGlowTexture();
@@ -293,6 +351,12 @@ export class TrackManager {
     this.orbRingGeo.rotateX(-Math.PI / 2);
     this.orbShadowGeo.rotateX(-Math.PI / 2);
     this.orbGlowGeo.rotateX(-Math.PI / 2);
+    this.wallShadowGeo.rotateX(-Math.PI / 2);
+    this.wallGlowGeo.rotateX(-Math.PI / 2);
+    this.longWallShadowGeo.rotateX(-Math.PI / 2);
+    this.longWallGlowGeo.rotateX(-Math.PI / 2);
+    this.hurdleShadowGeo.rotateX(-Math.PI / 2);
+    this.hurdleGlowGeo.rotateX(-Math.PI / 2);
 
     this.orbShadowMat = new THREE.MeshBasicMaterial({
       map: shadowTex,
@@ -377,6 +441,22 @@ export class TrackManager {
       emissive: 0x1effb2,
       emissiveIntensity: 1.45,
       roughness: 0.15,
+    });
+
+    this.boostTex = createBoostTexture();
+    this.boostPadMat = new THREE.MeshStandardMaterial({
+      map: this.boostTex,
+      emissiveMap: this.boostTex,
+      emissive: 0x2eff8a,
+      emissiveIntensity: 1.25,
+      roughness: 0.18,
+      metalness: 0.35,
+    });
+    this.boostRailMat = new THREE.MeshStandardMaterial({
+      color: 0x4dff9e,
+      emissive: 0x1eff78,
+      emissiveIntensity: 1.65,
+      roughness: 0.12,
     });
 
     // Build sculpted 3D road cross-section (8 profile vertices x 121 slices)
@@ -475,6 +555,27 @@ export class TrackManager {
       this.sideFins.push({ group: pair, tipMat, z, hueOffset: i * 0.08 });
     }
 
+    // Build 10 sleek glowing overhead speed-tunnel arches for Bullet-Train Tunnel events & Overdrive
+    const tunnelOuterGeo = new THREE.TorusGeometry(HALF_W + 0.65, 0.095, 8, 32, Math.PI);
+    const tunnelInnerGeo = new THREE.TorusGeometry(HALF_W + 0.45, 0.04, 6, 32, Math.PI);
+    for (let i = 0; i < 10; i++) {
+      const arch = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38f3ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const outer = new THREE.Mesh(tunnelOuterGeo, mat);
+      const inner = new THREE.Mesh(tunnelInnerGeo, mat);
+      arch.add(outer, inner);
+      arch.visible = false;
+      const z = 6 - i * 16;
+      this.group.add(arch);
+      this.tunnelArches.push({ group: arch, mat, z, hueOffset: i * 0.1 });
+    }
+
     this.reset(true);
   }
 
@@ -488,10 +589,12 @@ export class TrackManager {
     for (const o of this.orbs) this.group.remove(o.mesh);
     for (const g of this.gates) this.group.remove(g.mesh);
     for (const r of this.ramps) this.group.remove(r.mesh);
+    for (const bp of this.boostPads) this.group.remove(bp.mesh);
     for (const pw of this.powerUps) this.group.remove(pw.mesh);
     this.orbs = [];
     this.gates = [];
     this.ramps = [];
+    this.boostPads = [];
     this.powerUps = [];
   }
 
@@ -500,25 +603,28 @@ export class TrackManager {
     this.currentSpawnColor = 0;
     this.rowsSinceGate = 0;
     this.generatedDistance = 0;
+    this.currentSpeed = 18.5;
     this.nextPowerUpDist = 140;
     this.nextPatternZ = -26;
 
     if (withTitleShowcase) {
-      // Gorgeous inviting color-matching preview on the Title screen!
-      this.spawnOrb(0, 0, 0.56, -12);
-      this.spawnOrb(0, 0, 0.56, -16);
-      this.spawnOrb(0, 0, 0.56, -20);
-      this.spawnColorRow(-30, 0);
-      this.spawnGate(1, -44);
-      this.spawnOrb(1, 0, 0.56, -54);
+      // Dramatic giant neon canyon wall preview on the Title screen!
+      this.spawnOrb(0, 0, 0.56, -12, 0, 0, 0, false);
+      this.spawnOrb(0, 0, 0.56, -18, 0, 0, 0, false);
+      this.spawnBoostPad(0, -27);
+      this.spawnLongWall(1, 2.2, -34, 3);
+      this.spawnLongWall(2, -2.2, -36, 2);
+      this.spawnGate(1, -56);
+      this.spawnOrb(1, 0, 0.56, -66, 0, 0, 0, false);
       return;
     }
 
-    // Immediate intuitive opening: 4 matching Cyan balls in center -> 3-lane row -> Color Gate!
-    for (let i = 0; i < 4; i++) {
-      this.spawnOrb(0, 0, 0.56, -12 - i * 3.8);
+    // Immediate intuitive opening: 3 spaced Cyan energy cubes -> Boost Arrow Pad -> Giant RGB Walls!
+    for (let i = 0; i < 3; i++) {
+      this.spawnOrb(0, 0, 0.56, -14 - i * 5.0, 0, 0, 0, false);
     }
-    this.nextPatternZ = -32;
+    this.spawnBoostPad(0, -33);
+    this.nextPatternZ = -44;
     while (this.nextPatternZ > -170) {
       this.spawnNextPattern();
     }
@@ -543,6 +649,7 @@ export class TrackManager {
     surgeActive = false,
   ): void {
     this.time += dt;
+    this.currentSpeed = speed;
     const step = speed * dt;
     this.scrollDist += step;
 
@@ -557,6 +664,7 @@ export class TrackManager {
     );
     this.gateCurtainUniformTime.value = this.time;
     this.rampTex.offset.y -= dt * 2.2;
+    this.boostTex.offset.y -= dt * 3.2;
 
     // Deform sculpted 3D road cross-section smoothly along RoadCurve
     const arr = this.roadPos.array as Float32Array;
@@ -592,6 +700,27 @@ export class TrackManager {
       f.tipMat.emissive.copy(this.tmpColor);
     }
 
+    // Update glowing bullet-train speed-tunnel arches
+    const tunnelVis = Math.max(curve.getTunnelIntensity(), surgeActive ? 0.52 : 0);
+    for (const a of this.tunnelArches) {
+      a.z += step;
+      if (a.z > 14) {
+        let minZ = 0;
+        for (const o of this.tunnelArches) if (o.z < minZ) minZ = o.z;
+        a.z = minZ - 16;
+      }
+      if (tunnelVis > 0.02) {
+        a.group.visible = true;
+        curve.placeOnRoad(a.group, 0, 0, a.z, false);
+        const s = 0.92 + 0.12 * tunnelVis;
+        a.group.scale.set(1.0, s, 1.0);
+        sampleRgbColor(rgbMode, finPhase * 1.4 + a.hueOffset, ballHue, a.mat.color);
+        a.mat.opacity = 0.85 * tunnelVis;
+      } else {
+        a.group.visible = false;
+      }
+    }
+
     // Update color orbs (aligned flush to twisting 360° corkscrew road)
     for (let i = this.orbs.length - 1; i >= 0; i--) {
       const o = this.orbs[i];
@@ -599,15 +728,23 @@ export class TrackManager {
       if (o.amp > 0) {
         o.x = o.baseX + Math.sin(this.time * o.speed + o.phase) * o.amp;
       }
-      const c = curve.sample(o.z);
-      const cosB = Math.cos(c.bank);
-      const sinB = Math.sin(c.bank);
-      o.mesh.position.set(
-        c.x + o.x * cosB - o.y * sinB,
-        c.y + o.x * sinB + o.y * cosB,
-        o.z,
-      );
-      o.mesh.rotation.z = c.bank;
+      if (o.isWall) {
+        // Align giant walls flush with yaw + pitch + bank so long monoliths curve smoothly with the road!
+        curve.placeOnRoad(o.mesh, o.x, o.y, o.z, true);
+      } else {
+        const c = curve.sample(o.z);
+        const cosB = Math.cos(c.bank);
+        const sinB = Math.sin(c.bank);
+        o.mesh.position.set(
+          c.x + o.x * cosB - o.y * sinB,
+          c.y + o.x * sinB + o.y * cosB,
+          o.z,
+        );
+        o.mesh.rotation.z = c.bank;
+        if (o.mesh.children[0]) {
+          o.mesh.children[0].rotation.y += dt * 1.8;
+        }
+      }
       if (o.z > 14) {
         this.group.remove(o.mesh);
         this.orbs.splice(i, 1);
@@ -634,6 +771,17 @@ export class TrackManager {
       if (r.z > 14) {
         this.group.remove(r.mesh);
         this.ramps.splice(i, 1);
+      }
+    }
+
+    // Update ground boost arrow pads
+    for (let i = this.boostPads.length - 1; i >= 0; i--) {
+      const bp = this.boostPads[i];
+      bp.z += step;
+      curve.placeOnRoad(bp.mesh, bp.x, 0.04, bp.z, true);
+      if (bp.z > 14) {
+        this.group.remove(bp.mesh);
+        this.boostPads.splice(i, 1);
       }
     }
 
@@ -670,69 +818,119 @@ export class TrackManager {
   private spawnNextPattern(): void {
     const d = this.generatedDistance;
     const z = this.nextPatternZ;
+    // Scale inter-obstacle gaps proportionally to player speed so high speeds stay readable & fair!
+    const speedScale = THREE.MathUtils.clamp(this.currentSpeed / 18.5, 1.0, 2.75);
 
     if (d >= this.nextPowerUpDist) {
       const px = [-2.0, 0, 2.0][Math.floor(Math.random() * 3)];
       const kinds: PowerUpType[] = ['shield', 'magnet', 'double'];
       this.spawnPowerUp(kinds[Math.floor(Math.random() * kinds.length)], px, z + 5);
-      this.nextPowerUpDist = d + 150 + Math.random() * 65;
+      this.nextPowerUpDist = d + (150 + Math.random() * 65) * Math.min(1.8, speedScale);
     }
 
-    if (this.rowsSinceGate >= 3 && Math.random() < 0.65) {
+    // Frequent RGB Color Gates so the player constantly switches colors!
+    if (this.rowsSinceGate >= 2 && Math.random() < 0.72) {
       const nextColor = pickDifferentColor(this.currentSpawnColor);
       this.spawnGate(nextColor, z);
       this.currentSpawnColor = nextColor;
       this.rowsSinceGate = 0;
-      this.nextPatternZ -= 22;
-      this.generatedDistance += 22;
+      const gateLen = Math.round(24 * speedScale);
+      this.nextPatternZ -= gateLen;
+      this.generatedDistance += gateLen;
       return;
     }
 
     this.rowsSinceGate += 1;
-    const pat = Math.floor(Math.random() * 5);
-    let len = 24;
+    const pat = Math.floor(Math.random() * 6);
+    const lanes = [-2.2, 0, 2.2];
+    let len = Math.round(34 * speedScale);
 
     switch (pat) {
-      case 0:
-        this.spawnColorRow(z, this.currentSpawnColor);
-        len = 22;
-        break;
-      case 1: {
-        const count = 7;
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        for (let i = 0; i < count; i++) {
-          const t = i / (count - 1);
-          const sx = Math.sin(t * Math.PI * 1.4) * 2.1 * dir;
-          this.spawnOrb(this.currentSpawnColor, sx, 0.56, z - i * 3.1);
+      case 0: {
+        // Giant Long Corridor Wall (13.5m - 22.5m) curving along the road + guide cubes
+        const segs = 3 + Math.floor(Math.random() * 3);
+        const wallLaneIdx = Math.floor(Math.random() * 3);
+        const openIdxs = [0, 1, 2].filter((i) => i !== wallLaneIdx);
+        const cubeLane = lanes[openIdxs[Math.floor(Math.random() * openIdxs.length)]];
+        const wrong = pickDifferentColor(this.currentSpawnColor);
+        this.spawnLongWall(wrong, lanes[wallLaneIdx], z, segs);
+        if (Math.random() < 0.5) {
+          this.spawnBoostPad(cubeLane, z + 2);
         }
-        len = count * 3.1 + 10;
+        for (let i = 0; i < 3; i++) {
+          this.spawnOrb(this.currentSpawnColor, cubeLane, 0.56, z - 4 - i * 5.2, 0, 0, 0, false);
+        }
+        len = segs * 4.5 + Math.round(16 * speedScale);
         break;
       }
-      case 2:
-        this.spawnColorRow(z, this.currentSpawnColor, true);
-        len = 22;
-        break;
-      case 3: {
-        this.spawnRamp(0, z);
-        for (let i = -2; i <= 2; i++) {
-          const t = i / 2;
-          const ay = 1.4 + (1 - t * t) * 2.1;
-          this.spawnOrb(this.currentSpawnColor, 0, ay, z - 12 - i * 2.8);
+      case 1: {
+        // Twin Giant Canyon Walls blocking 2 lanes -> dramatic narrow high-speed corridor!
+        const segs = 3 + Math.floor(Math.random() * 2);
+        const openIdx = Math.floor(Math.random() * 3);
+        const wrongA = pickDifferentColor(this.currentSpawnColor);
+        const wrongB = pickDifferentColor(this.currentSpawnColor);
+        lanes.forEach((lx, i) => {
+          if (i !== openIdx) {
+            this.spawnLongWall(i === 0 ? wrongA : wrongB, lx, z, segs);
+          }
+        });
+        const openX = lanes[openIdx];
+        for (let i = 0; i < 3; i++) {
+          this.spawnOrb(this.currentSpawnColor, openX, 0.56, z - 2 - i * 5.0, 0, 0, 0, false);
         }
-        len = 32;
+        if (Math.random() < 0.45) {
+          this.spawnOrb(this.currentSpawnColor, openX, 0.875, z - segs * 4.5 - 1, 0, 0, 0, true);
+        }
+        len = segs * 4.5 + Math.round(18 * speedScale);
+        break;
+      }
+      case 2: {
+        // Staggered Giant S-Walls chicane (13.5m left -> 13.5m right) + boost pad
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const wrongA = pickDifferentColor(this.currentSpawnColor);
+        const wrongB = pickDifferentColor(this.currentSpawnColor);
+        const sGap = Math.round(18 * Math.min(1.85, speedScale));
+        this.spawnLongWall(wrongA, side * 2.2, z, 3);
+        this.spawnBoostPad(-side * 1.1, z - 3);
+        this.spawnOrb(this.currentSpawnColor, 0, 0.56, z - Math.round(sGap * 0.65), 0, 0, 0, false);
+        this.spawnLongWall(wrongB, -side * 2.2, z - sGap, 3);
+        this.spawnOrb(this.currentSpawnColor, side * 1.1, 0.56, z - sGap - 4, 0, 0, 0, false);
+        len = sGap + 14 + Math.round(14 * speedScale);
+        break;
+      }
+      case 3: {
+        // Full-width low neon Jump Hurdle wall across the whole road!
+        const wrong = pickDifferentColor(this.currentSpawnColor);
+        this.spawnWideHurdle(wrong, z);
+        len = Math.round(30 * speedScale);
         break;
       }
       case 4: {
-        const matchLane = Math.floor(Math.random() * 3) - 1;
-        const wrong1 = pickDifferentColor(this.currentSpawnColor);
-        const wrong2 = pickDifferentColor(this.currentSpawnColor);
-        const phase = Math.random() * 6;
-        const spd = 1.5;
-        [-2.0, 0, 2.0].forEach((bx, idx) => {
-          const col = idx - 1 === matchLane ? this.currentSpawnColor : idx === 0 ? wrong1 : wrong2;
-          this.spawnOrb(col, bx, 0.56, z, d > 180 ? 0.65 : 0, spd, phase);
+        // RGB Smash Gate framed by twin 9m giant flanking walls
+        const matchIdx = Math.floor(Math.random() * 3);
+        const wrongA = pickDifferentColor(this.currentSpawnColor);
+        const wrongB = pickDifferentColor(this.currentSpawnColor);
+        lanes.forEach((lx, i) => {
+          if (i === matchIdx) {
+            this.spawnOrb(this.currentSpawnColor, lx, 0.875, z - 2, 0, 0, 0, true);
+          } else {
+            this.spawnLongWall(i === 0 ? wrongA : wrongB, lx, z, 2);
+          }
         });
-        len = 24;
+        len = 9 + Math.round(23 * speedScale);
+        break;
+      }
+      case 5: {
+        // Launch Ramp leaping cleanly over a 13.5m giant center wall!
+        this.spawnRamp(0, z);
+        const wrong = pickDifferentColor(this.currentSpawnColor);
+        const rOffset = Math.round(8 * Math.min(1.45, 0.8 + speedScale * 0.25));
+        const airStep = Math.round(4 * Math.min(1.45, 0.8 + speedScale * 0.25));
+        this.spawnLongWall(wrong, 0, z - rOffset, 3);
+        this.spawnOrb(this.currentSpawnColor, 0, 3.2, z - rOffset - 1, 0, 0, 0, false);
+        this.spawnOrb(this.currentSpawnColor, 0, 4.5, z - rOffset - 1 - airStep, 0, 0, 0, false);
+        this.spawnOrb(this.currentSpawnColor, 0, 3.2, z - rOffset - 1 - airStep * 2, 0, 0, 0, false);
+        len = rOffset + 14 + Math.round(22 * speedScale);
         break;
       }
     }
@@ -741,20 +939,88 @@ export class TrackManager {
     this.generatedDistance += len;
   }
 
-  private spawnColorRow(z: number, matchColor: BallColorIndex, stackMatch = false): void {
-    const matchIdx = Math.floor(Math.random() * 3);
-    const lanes = [-2.2, 0, 2.2];
-    const wrongA = pickDifferentColor(matchColor);
-    const wrongB = pickDifferentColor(matchColor);
+  private spawnLongWall(
+    colorIndex: BallColorIndex,
+    x: number,
+    startZ: number,
+    segments: number,
+  ): void {
+    const height = 2.35;
+    const actualY = height / 2;
+    for (let s = 0; s < segments; s++) {
+      const z = startZ - s * 4.5;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(this.longWallGeo, this.orbMats[colorIndex]);
+      const edges = new THREE.LineSegments(this.longWallEdgesGeo, this.edgeLineMat);
+      body.add(edges);
+      const top = new THREE.Mesh(this.longWallTopGeo, this.gateFrameMats[colorIndex]);
+      top.position.y = actualY;
+      const base = new THREE.Mesh(this.longWallBaseGeo, this.wallBaseMat);
+      base.position.y = -actualY + 0.065;
+      const shadow = new THREE.Mesh(this.longWallShadowGeo, this.orbShadowMat);
+      shadow.position.y = -actualY + 0.02;
+      const glow = new THREE.Mesh(this.longWallGlowGeo, this.orbGlowMats[colorIndex]);
+      glow.position.y = -actualY + 0.03;
+      g.add(body, top, base, shadow, glow);
 
-    lanes.forEach((lx, i) => {
-      if (i === matchIdx) {
-        this.spawnOrb(matchColor, lx, 0.56, z);
-        if (stackMatch) this.spawnOrb(matchColor, lx, 1.55, z);
-      } else {
-        this.spawnOrb(i === 0 ? wrongA : wrongB, lx, 0.56, z);
-      }
+      this.group.add(g);
+      this.orbs.push({
+        mesh: g,
+        colorIndex,
+        x,
+        baseX: x,
+        amp: 0,
+        speed: 0,
+        phase: 0,
+        y: actualY,
+        z,
+        active: true,
+        isWall: true,
+        halfW: 0.94,
+        height,
+        halfD: 2.28,
+      });
+    }
+  }
+
+  private spawnWideHurdle(colorIndex: BallColorIndex, z: number): void {
+    const height = 1.02;
+    const actualY = height / 2;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(this.hurdleGeo, this.orbMats[colorIndex]);
+    const edges = new THREE.LineSegments(this.hurdleEdgesGeo, this.edgeLineMat);
+    body.add(edges);
+    const top = new THREE.Mesh(this.hurdleTopGeo, this.gateFrameMats[colorIndex]);
+    top.position.y = actualY;
+    const base = new THREE.Mesh(this.hurdleBaseGeo, this.wallBaseMat);
+    base.position.y = -actualY + 0.055;
+    const shadow = new THREE.Mesh(this.hurdleShadowGeo, this.orbShadowMat);
+    shadow.position.y = -actualY + 0.02;
+    const glow = new THREE.Mesh(this.hurdleGlowGeo, this.orbGlowMats[colorIndex]);
+    glow.position.y = -actualY + 0.03;
+    g.add(body, top, base, shadow, glow);
+
+    this.group.add(g);
+    this.orbs.push({
+      mesh: g,
+      colorIndex,
+      x: 0,
+      baseX: 0,
+      amp: 0,
+      speed: 0,
+      phase: 0,
+      y: actualY,
+      z,
+      active: true,
+      isWall: true,
+      halfW: 3.1,
+      height,
+      halfD: 0.48,
     });
+
+    // Two rewarding aerial matching energy cubes floating above the hurdle
+    this.spawnOrb(this.currentSpawnColor, -1.6, 2.15, z, 0, 0, 0, false);
+    this.spawnOrb(this.currentSpawnColor, 1.6, 2.15, z, 0, 0, 0, false);
   }
 
   private spawnOrb(
@@ -765,23 +1031,56 @@ export class TrackManager {
     amp = 0,
     speed = 0,
     phase = 0,
+    isWall = false,
   ): void {
     const g = new THREE.Group();
-    const ball = new THREE.Mesh(this.orbGeo, this.orbMats[colorIndex]);
-    g.add(ball);
+    const actualY = isWall ? 0.875 : y;
 
-    if (y < 0.9) {
-      const shadow = new THREE.Mesh(this.orbShadowGeo, this.orbShadowMat);
-      shadow.position.y = -0.53;
-      const glow = new THREE.Mesh(this.orbGlowGeo, this.orbGlowMats[colorIndex]);
-      glow.position.y = -0.51;
-      const ring = new THREE.Mesh(this.orbRingGeo, this.orbRingMats[colorIndex]);
-      ring.position.y = -0.5;
-      g.add(shadow, glow, ring);
+    if (isWall) {
+      const body = new THREE.Mesh(this.wallGeo, this.orbMats[colorIndex]);
+      const edges = new THREE.LineSegments(this.wallEdgesGeo, this.edgeLineMat);
+      body.add(edges);
+      const base = new THREE.Mesh(this.wallBaseGeo, this.wallBaseMat);
+      base.position.y = -0.805;
+      const shadow = new THREE.Mesh(this.wallShadowGeo, this.orbShadowMat);
+      shadow.position.y = -0.855;
+      const glow = new THREE.Mesh(this.wallGlowGeo, this.orbGlowMats[colorIndex]);
+      glow.position.y = -0.845;
+      g.add(body, base, shadow, glow);
+    } else {
+      const cube = new THREE.Mesh(this.cubeGeo, this.orbMats[colorIndex]);
+      const edges = new THREE.LineSegments(this.cubeEdgesGeo, this.edgeLineMat);
+      cube.add(edges);
+      g.add(cube);
+
+      if (actualY < 0.9) {
+        const shadow = new THREE.Mesh(this.orbShadowGeo, this.orbShadowMat);
+        shadow.position.y = -0.52;
+        const glow = new THREE.Mesh(this.orbGlowGeo, this.orbGlowMats[colorIndex]);
+        glow.position.y = -0.5;
+        const ring = new THREE.Mesh(this.orbRingGeo, this.orbRingMats[colorIndex]);
+        ring.position.y = -0.49;
+        g.add(shadow, glow, ring);
+      }
     }
 
     this.group.add(g);
-    this.orbs.push({ mesh: g, colorIndex, x, baseX: x, amp, speed, phase, y, z, active: true });
+    this.orbs.push({
+      mesh: g,
+      colorIndex,
+      x,
+      baseX: x,
+      amp,
+      speed,
+      phase,
+      y: actualY,
+      z,
+      active: true,
+      isWall,
+      halfW: isWall ? 0.86 : 0.52,
+      height: isWall ? 1.75 : 0.98,
+      halfD: isWall ? 0.52 : 0.52,
+    });
   }
 
   private spawnGate(colorIndex: BallColorIndex, z: number): void {
@@ -852,6 +1151,42 @@ export class TrackManager {
 
     this.group.add(g);
     this.ramps.push({ mesh: g, x, z, halfW: 1.75, halfD: 2.0, triggered: false });
+  }
+
+  private spawnBoostPad(x: number, z: number): void {
+    const g = new THREE.Group();
+
+    const padGeo = new THREE.PlaneGeometry(2.2, 4.6);
+    padGeo.rotateX(-Math.PI / 2);
+    const pad = new THREE.Mesh(padGeo, this.boostPadMat);
+    pad.position.y = 0.05;
+    g.add(pad);
+
+    const railGeo = new THREE.BoxGeometry(0.11, 0.08, 4.6);
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(railGeo, this.boostRailMat);
+      rail.position.set(side * 1.12, 0.05, 0);
+      g.add(rail);
+    }
+
+    const glowGeo = new THREE.PlaneGeometry(3.3, 5.6);
+    glowGeo.rotateX(-Math.PI / 2);
+    const glow = new THREE.Mesh(
+      glowGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x2eff8a,
+        map: this.glowTex,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    glow.position.y = 0.03;
+    g.add(glow);
+
+    this.group.add(g);
+    this.boostPads.push({ mesh: g, x, z, halfW: 1.2, halfD: 2.4, triggered: false });
   }
 
   private spawnPowerUp(kind: PowerUpType, x: number, z: number): void {

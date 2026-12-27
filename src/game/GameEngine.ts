@@ -158,6 +158,10 @@ export class GameEngine {
   private dangerIntensity = 0;
   private surgeWarnBeepStage = 0;
   private gameOverModalPending = false;
+  private reviveCount = 0;
+  private bankedGems = 0;
+  private bankedDistance = 0;
+  private bankedPrisms = 0;
 
   private readonly camPos = new THREE.Vector3(0, 5.2, 9.8);
   private readonly camLook = new THREE.Vector3(0, 0.6, -18);
@@ -375,7 +379,13 @@ export class GameEngine {
     this.scene.remove(this.shipRig.root);
     this.shipRig = buildShipRig(shipId);
     this.shipRig.root.position.set(this.playerX, this.playerY, 0);
-    applyBallColor(this.shipRig, BALL_COLORS[this.playerColor].color);
+    if (this.state === 'HANGAR') {
+      const accent = new THREE.Color(getShipDef(shipId).accentHex);
+      applyBallColor(this.shipRig, accent);
+      this.ballLight.color.copy(accent);
+    } else {
+      applyBallColor(this.shipRig, BALL_COLORS[this.playerColor].color);
+    }
     this.scene.add(this.shipRig.root);
   }
 
@@ -389,7 +399,15 @@ export class GameEngine {
 
   private scoreMult(): number {
     const p = this.perk();
-    return p === 'score_mult' ? 1.25 : p === 'start_shield' ? 1.15 : 1.0;
+    return p === 'score_mult' ? 1.5 : p === 'start_shield' ? 1.5 : 1.0;
+  }
+
+  private ballGoldMult(): number {
+    const p = this.perk();
+    if (p === 'start_shield') return 1.5;
+    if (p === 'score_mult') return 1.3;
+    if (p === 'slam_radius' || p === 'powerup_dur') return 1.25;
+    return 1.0;
   }
 
   private getActiveBallHue(): number {
@@ -436,10 +454,11 @@ export class GameEngine {
     this.bounceScale = 1.0;
 
     const upg = this.upgradeEffects();
-    this.speed = BASE_SPEED + upg.startSpeedBonus;
+    const speedPerk = perk === 'start_surge' ? 1.1 : 1.0;
+    this.speed = (BASE_SPEED + upg.startSpeedBonus) * speedPerk;
     this.goldCarry = 0;
     this.boostTimer = 0;
-    this.surgeMeter = perk === 'start_surge' ? 0.15 : 0;
+    this.surgeMeter = perk === 'start_surge' ? 0.4 : 0;
     this.surgeActive = false;
     this.surgeTimer = 0;
     this.shieldActive = perk === 'start_shield';
@@ -457,6 +476,10 @@ export class GameEngine {
     this.dangerIntensity = 0;
     this.surgeWarnBeepStage = 0;
     this.gameOverModalPending = false;
+    this.reviveCount = 0;
+    this.bankedGems = 0;
+    this.bankedDistance = 0;
+    this.bankedPrisms = 0;
     this.cb.onDangerFX?.(0);
     this.sky.group.rotation.z = 0;
     this.scenery.group.rotation.z = 0;
@@ -525,6 +548,10 @@ export class GameEngine {
     this.dangerIntensity = 0;
     this.surgeWarnBeepStage = 0;
     this.gameOverModalPending = false;
+    this.reviveCount = 0;
+    this.bankedGems = 0;
+    this.bankedDistance = 0;
+    this.bankedPrisms = 0;
     this.cb.onDangerFX?.(0);
     this.state = 'TITLE';
     this.cb.onStateChange(this.state);
@@ -548,11 +575,18 @@ export class GameEngine {
     this.shipRig.auraGroup.visible = false;
     this.shipRig.shieldMesh.visible = false;
     this.shipRig.surgeMesh.visible = false;
+    const accent = new THREE.Color(getShipDef(previewShipId).accentHex);
+    applyBallColor(this.shipRig, accent);
+    this.ballLight.color.copy(accent);
     this.particles.setRibbonVisible(false);
     this.cb.onSpeedFX(0);
     this.dangerIntensity = 0;
     this.surgeWarnBeepStage = 0;
     this.gameOverModalPending = false;
+    this.reviveCount = 0;
+    this.bankedGems = 0;
+    this.bankedDistance = 0;
+    this.bankedPrisms = 0;
     this.cb.onDangerFX?.(0);
     this.state = 'HANGAR';
     this.cb.onStateChange(this.state);
@@ -583,7 +617,8 @@ export class GameEngine {
 
   private tryJump(vel = JUMP_VEL): void {
     if (this.state !== 'PLAYING' || !this.isGrounded) return;
-    this.velY = vel;
+    const jumpBoost = vel === JUMP_VEL && this.perk() === 'prism_bonus' ? 1.18 : 1.0;
+    this.velY = vel * jumpBoost;
     this.isGrounded = false;
     this.bounceScale = 1.22;
     this.sound.playJump();
@@ -593,7 +628,7 @@ export class GameEngine {
 
   private addSurge(amount: number): void {
     if (this.surgeActive) return;
-    const mult = this.perk() === 'surge_charge' ? 1.2 : 1.0;
+    const mult = this.perk() === 'surge_charge' ? 1.45 : 1.0;
     this.surgeMeter = Math.min(1, this.surgeMeter + amount * mult);
     if (this.surgeMeter >= 1) this.activateSurge();
   }
@@ -644,9 +679,15 @@ export class GameEngine {
     this.shipRig.root.visible = false;
 
     this.checkMissionsLive();
-    this.save.totalGems += this.stats.gems;
-    this.save.totalDistance += Math.floor(this.stats.distance);
-    this.save.totalPrisms += this.stats.prisms;
+    const dGems = this.stats.gems - this.bankedGems;
+    const dDist = Math.floor(this.stats.distance) - this.bankedDistance;
+    const dPrisms = this.stats.prisms - this.bankedPrisms;
+    this.save.totalGems += Math.max(0, dGems);
+    this.save.totalDistance += Math.max(0, dDist);
+    this.save.totalPrisms += Math.max(0, dPrisms);
+    this.bankedGems = this.stats.gems;
+    this.bankedDistance = Math.floor(this.stats.distance);
+    this.bankedPrisms = this.stats.prisms;
     if (this.stats.score > this.save.bestScore) {
       this.save.bestScore = Math.floor(this.stats.score);
       this.stats.isNewBest = true;
@@ -659,6 +700,59 @@ export class GameEngine {
     }
     this.save.missions = refillCompletedMissions(this.save.missions);
     persistSave(this.save);
+  }
+
+  public getReviveCost(): number {
+    return 30 * Math.pow(2, this.reviveCount);
+  }
+
+  public canRevive(): boolean {
+    return this.state === 'GAMEOVER' && this.save.totalGems >= this.getReviveCost();
+  }
+
+  public reviveRun(): boolean {
+    if (!this.canRevive()) return false;
+    const cost = this.getReviveCost();
+    this.save.totalGems -= cost;
+    this.reviveCount += 1;
+    persistSave(this.save);
+
+    this.track.dissolveAhead(-44);
+    this.playerX = 0;
+    this.targetX = 0;
+    this.playerY = BALL_RADIUS;
+    this.velY = 0;
+    this.isGrounded = true;
+    this.bounceScale = 1.25;
+    this.invulnTimer = 2.6;
+    this.speed = Math.max(BASE_SPEED, this.speed * 0.85);
+    this.dangerIntensity = 0;
+    this.gameOverModalPending = false;
+    this.cb.onDangerFX?.(0);
+    this.cb.onFlash('rgba(30, 255, 163, 0.28)');
+
+    this.shipRig.root.visible = true;
+    this.shipRig.root.position.set(0, BALL_RADIUS, 0);
+    this.particles.setRibbonVisible(true);
+    this.tmpRibbonPos.set(0, 0.14, 0.5);
+    this.particles.resetRibbon(this.tmpRibbonPos);
+    this.particles.burstRing(0, BALL_RADIUS, 0, 0x1effa3, 4.4, true);
+
+    this.sound.playUnlock();
+    this.haptics.success();
+    const isTr = this.save.settings.language === 'tr';
+    this.cb.onPopup({
+      text: isTr ? '⚡ DEVAM!' : '⚡ CONTINUE!',
+      kind: 'turbo',
+      x: this.containerW / 2,
+      y: this.containerH * 0.24,
+    });
+
+    this.lastTs = performance.now();
+    this.state = 'PLAYING';
+    this.cb.onStateChange(this.state);
+    this.emitHud();
+    return true;
   }
 
   private checkMissionsLive(): void {
@@ -772,9 +866,15 @@ export class GameEngine {
       this.shipRig.surgeMesh.rotation.z += dt * 5.0;
     }
 
-    this.shipRig.shieldMesh.visible = this.shieldActive;
-    if (this.shieldActive) {
-      this.shipRig.shieldMesh.rotation.y += dt * 1.6;
+    this.shipRig.shieldMesh.visible = this.shieldActive || this.invulnTimer > 0;
+    if (this.shipRig.shieldMesh.visible) {
+      this.shipRig.shieldMesh.rotation.y += dt * (this.invulnTimer > 0 ? 4.2 : 1.6);
+    }
+    // Clear respawn blink while temporary invulnerability is active
+    if (this.state === 'PLAYING' && this.invulnTimer > 0) {
+      this.shipRig.model.visible = Math.floor(this.elapsed * 16) % 2 === 0;
+    } else if (this.state !== 'GAMEOVER') {
+      this.shipRig.model.visible = true;
     }
 
     // Smooth elastic squash-and-stretch decay
@@ -932,17 +1032,23 @@ export class GameEngine {
     }
 
     const upg = this.upgradeEffects();
-    const startSpd = BASE_SPEED + upg.startSpeedBonus;
-    const maxSpd = MAX_SPEED + upg.maxSpeedBonus;
+    const speedPerk = this.perk() === 'start_surge' ? 1.1 : 1.0;
+    const startSpd = (BASE_SPEED + upg.startSpeedBonus) * speedPerk;
+    const maxSpd = (MAX_SPEED + upg.maxSpeedBonus) * speedPerk;
     const rampDist = Math.max(0, this.stats.distance - SPEED_RAMP_START_DIST);
     const distProgress = rampDist / (rampDist + SPEED_RAMP_HALF_DIST);
     let desiredSpeed = startSpd + distProgress * (maxSpd - startSpd);
-    if (this.curve.isCorkscrewActive()) {
+    const activeEvent = this.curve.getActiveEvent();
+    if (activeEvent === 'tunnel') {
+      desiredSpeed += 4.5;
+    } else if (activeEvent === 'drop') {
+      desiredSpeed += 5.0;
+    } else if (activeEvent === 'corkscrew' || activeEvent === 'inverted') {
       desiredSpeed += 3.5;
     }
     if (this.boostTimer > 0) {
       this.boostTimer = Math.max(0, this.boostTimer - dt);
-      desiredSpeed += 6.5;
+      desiredSpeed += this.perk() === 'turbo_dur' ? 9.5 : 6.5;
     }
     let surgeEndDanger = 0;
     if (this.surgeActive) {
@@ -970,8 +1076,12 @@ export class GameEngine {
     const speedRatio = THREE.MathUtils.clamp((this.speed - BASE_SPEED) / 28, 0, 1);
     const speedFx = Math.max(
       speedRatio > 0.3 ? (speedRatio - 0.3) * 0.55 : 0,
-      this.curve.isCorkscrewActive() ? 0.38 : 0,
-      this.surgeActive ? 0.65 : this.boostTimer > 0 ? 0.32 : 0,
+      activeEvent === 'tunnel' || activeEvent === 'drop'
+        ? 0.58
+        : activeEvent === 'corkscrew' || activeEvent === 'inverted'
+          ? 0.44
+          : 0,
+      this.surgeActive ? 0.65 : this.boostTimer > 0 ? 0.35 : 0,
     );
     this.cb.onSpeedFX(Math.min(0.85, speedFx));
 
@@ -1007,7 +1117,8 @@ export class GameEngine {
 
     // Smooth steering + physical ball roll (+ aerial 360 flip on ramps)
     const prevX = this.playerX;
-    this.playerX = THREE.MathUtils.lerp(this.playerX, this.targetX, Math.min(1, dt * 18));
+    const steerLerp = this.perk() === 'combo_time' ? 23 : 18;
+    this.playerX = THREE.MathUtils.lerp(this.playerX, this.targetX, Math.min(1, dt * steerLerp));
     const vx = (this.playerX - prevX) / dt;
     if (this.rampFlipTimer > 0) {
       this.rampFlipTimer = Math.max(0, this.rampFlipTimer - dt);
@@ -1047,13 +1158,32 @@ export class GameEngine {
       this.particles.emitSpark(this.playerX, Math.max(0.22, this.playerY - 0.35), 0.15, trailCol.getHex());
     }
 
-    // Scroll winding RGB road, scenery & aurora sky + 360° corkscrew world roll
+    // Scroll winding RGB road, scenery & aurora sky + rollercoaster / bullet-train events
     const ballHue = this.getActiveBallHue();
     const rgbMode = this.save.settings.rgbMode;
     this.curve.update(dt, this.speed, true);
     const worldRoll = this.curve.getWorldRoll();
     this.sky.group.rotation.z = -worldRoll;
     this.scenery.group.rotation.z = -worldRoll;
+
+    const evStart = this.curve.consumeEventStart();
+    if (evStart && evStart !== 'none') {
+      const isTr = this.save.settings.language === 'tr';
+      const labels: Record<string, string> = {
+        inverted: isTr ? '🔄 TERS DÖNÜŞ!' : '🔄 UPSIDE DOWN!',
+        corkscrew: isTr ? '🌀 360° BURGU!' : '🌀 360° ROLL!',
+        tunnel: isTr ? '🚄 HIZ TÜNELİ!' : '🚄 HYPER TUNNEL!',
+        drop: isTr ? '🎢 MEGA DALIŞ!' : '🎢 MEGA DROP!',
+      };
+      this.sound.playRingPass();
+      this.haptics.medium();
+      this.cb.onPopup({
+        text: labels[evStart] ?? '',
+        kind: evStart === 'tunnel' ? 'turbo' : 'surge',
+        x: this.containerW / 2,
+        y: this.containerH * 0.24,
+      });
+    }
 
     if (this.curve.consumeCorkscrewComplete()) {
       this.stats.score += 150;
@@ -1080,6 +1210,7 @@ export class GameEngine {
     // Collisions
     this.checkGates();
     this.checkRamps();
+    this.checkBoostPads();
     this.checkPowerUps();
     this.checkOrbs(dt);
 
@@ -1087,8 +1218,10 @@ export class GameEngine {
     let nearestWrongZ = 0;
     for (const o of this.track.orbs) {
       if (!o.active || o.colorIndex === this.playerColor) continue;
-      if (o.z < -0.9 && o.z > -20.0 && Math.abs(o.x - this.playerX) < 1.35) {
-        if (nearestWrongZ === 0 || o.z > nearestWrongZ) nearestWrongZ = o.z;
+      const proxW = o.isWall ? o.halfW + 0.35 : 1.35;
+      if (o.z - o.halfD < -0.9 && o.z + o.halfD > -20.0 && Math.abs(o.x - this.playerX) < proxW) {
+        const frontZ = o.z + o.halfD;
+        if (nearestWrongZ === 0 || frontZ > nearestWrongZ) nearestWrongZ = Math.min(-0.9, frontZ);
       }
     }
     const laneDanger =
@@ -1102,11 +1235,18 @@ export class GameEngine {
     );
     this.cb.onDangerFX?.(this.dangerIntensity);
 
-    // Dynamic visceral chase camera with speed FOV & G-force banking
+    // Dynamic visceral chase camera with speed FOV & bold G-force banking
+    const evNow = this.curve.getActiveEvent();
+    const eventFovBonus =
+      evNow === 'tunnel' || evNow === 'drop'
+        ? 7.0
+        : evNow === 'corkscrew' || evNow === 'inverted'
+          ? 5.0
+          : 0;
     const fovTarget =
       this.baseFov +
       speedRatio * 12.5 +
-      (this.curve.isCorkscrewActive() ? 4.5 : 0) +
+      eventFovBonus +
       (this.surgeActive ? 5.5 : this.boostTimer > 0 ? 3.5 : 0);
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, fovTarget, dt * 5);
     this.camera.updateProjectionMatrix();
@@ -1116,19 +1256,20 @@ export class GameEngine {
     const sy = (Math.random() - 0.5) * this.shakeAmp;
 
     const camBankTarget =
-      THREE.MathUtils.clamp(-vx * 0.018, -0.15, 0.15) +
-      this.curve.getHeadingBank() * 0.95 +
-      THREE.MathUtils.clamp(-this.curve.getRollVelocity(this.speed) * 0.09, -0.24, 0.24);
+      THREE.MathUtils.clamp(-vx * 0.022, -0.18, 0.18) +
+      this.curve.getHeadingBank() * 1.1 +
+      THREE.MathUtils.clamp(-this.curve.getRollVelocity(this.speed) * 0.14, -0.42, 0.42);
     this.camBank = THREE.MathUtils.lerp(this.camBank, camBankTarget, Math.min(1, dt * 7.5));
     this.camera.up.set(-Math.sin(this.camBank), Math.cos(this.camBank), 0);
 
     const look = this.curve.sample(-18);
-    const camY = 5.2 + Math.max(0, this.playerY - BALL_RADIUS) * 0.52;
+    const dropPitch = this.curve.getDropPitch();
+    const camY = 5.2 + Math.max(0, this.playerY - BALL_RADIUS) * 0.52 + (evNow === 'drop' ? dropPitch * 0.85 : 0);
     this.camPos.set(this.playerX * 0.44 + sx, camY + sy, 9.8);
     this.camera.position.lerp(this.camPos, Math.min(1, dt * 10));
     this.camLook.set(
       this.playerX * 0.2 + look.x * 0.36,
-      0.65 + Math.max(0, this.playerY - BALL_RADIUS) * 0.35 + look.y * 0.3,
+      0.65 + Math.max(0, this.playerY - BALL_RADIUS) * 0.35 + look.y * 0.35 + dropPitch * 1.1,
       -18,
     );
     this.camera.lookAt(this.camLook);
@@ -1157,9 +1298,41 @@ export class GameEngine {
       if (r.triggered) continue;
       if (Math.abs(r.z) < r.halfD && Math.abs(r.x - this.playerX) < r.halfW + 0.35 && this.isGrounded) {
         r.triggered = true;
-        this.boostTimer = Math.max(this.boostTimer, this.perk() === 'turbo_dur' ? 2.4 : 1.6);
+        this.boostTimer = Math.max(this.boostTimer, this.perk() === 'turbo_dur' ? 3.6 : 2.4);
         this.rampFlipTimer = 0.65;
         this.tryJump(RAMP_VEL);
+      }
+    }
+  }
+
+  private checkBoostPads(): void {
+    for (const bp of this.track.boostPads) {
+      if (bp.triggered) continue;
+      if (
+        Math.abs(bp.z) < bp.halfD &&
+        Math.abs(bp.x - this.playerX) < bp.halfW + 0.35 &&
+        this.playerY < 1.35
+      ) {
+        bp.triggered = true;
+        const boostDur = this.perk() === 'turbo_dur' ? 3.6 : 2.4;
+        this.boostTimer = Math.max(this.boostTimer, boostDur);
+        this.speed = Math.min(MAX_SPEED + 12, this.speed + 9.0);
+        this.camera.fov = Math.min(86, this.camera.fov + 4.0);
+        this.camera.updateProjectionMatrix();
+        this.shakeAmp = Math.max(this.shakeAmp, 0.16);
+        this.bounceScale = 1.26;
+        this.addSurge(0.08);
+        this.sound.playRingPass();
+        this.haptics.medium();
+        this.particles.burstRing(this.playerX, 0.2, 0, 0x2eff8a, 3.8, true);
+        this.particles.burst(this.playerX, this.playerY, 0, 0x2eff8a, 14, 9, 0.65);
+        this.cb.onFlash('rgba(46, 255, 138, 0.24)');
+        this.cb.onPopup({
+          text: `${I18N[this.save.settings.language].speedTurbo}!`,
+          kind: 'turbo',
+          x: this.containerW / 2,
+          y: this.containerH * 0.24,
+        });
       }
     }
   }
@@ -1167,7 +1340,7 @@ export class GameEngine {
   private checkPowerUps(): void {
     const lang = I18N[this.save.settings.language];
     const durBonus =
-      (this.perk() === 'powerup_dur' ? 2.0 : 0) + this.upgradeEffects().powerupBonusSec;
+      (this.perk() === 'powerup_dur' ? 4.0 : 0) + this.upgradeEffects().powerupBonusSec;
     for (const pw of this.track.powerUps) {
       if (!pw.active) continue;
       if (Math.hypot(pw.x - this.playerX, pw.y - this.playerY, pw.z) < 1.6) {
@@ -1201,40 +1374,65 @@ export class GameEngine {
 
   private checkOrbs(dt: number): void {
     const upg = this.upgradeEffects();
-    const basePassive =
-      upg.passiveMagnetRange + (this.perk() === 'passive_magnet' ? 2.4 : 0);
+    const p = this.perk();
+    const perkMagnet = p === 'passive_magnet' ? 3.8 : p === 'start_shield' ? 2.8 : 0;
+    const basePassive = upg.passiveMagnetRange + perkMagnet;
     const magnetRange =
       this.magnetTimer > 0
         ? Math.max(7.5, basePassive + 4.5)
         : this.surgeActive
           ? Math.max(3.6, basePassive + 1.4)
           : basePassive;
-    const pickupRadius = this.perk() === 'slam_radius' ? 1.45 : 1.18;
-    const comboDur = (this.perk() === 'combo_time' ? 5.8 : 4.5) + upg.comboBonusSec;
+    const effectiveMagnet = !this.isGrounded ? Math.max(magnetRange, 4.2) : magnetRange;
+    const pickupRadius = p === 'slam_radius' ? 1.85 : 1.18;
+    const comboDur = (p === 'combo_time' ? 6.8 : 4.5) + upg.comboBonusSec;
 
     for (const o of this.track.orbs) {
       if (!o.active) continue;
       // High-stakes rule: wrong colors can ALWAYS burn you, even during Overdrive!
       const isMatch = o.colorIndex === this.playerColor;
-      const dist = Math.hypot(o.x - this.playerX, o.y - this.playerY, o.z);
+      const dx = o.x - this.playerX;
+      const dy = o.y - this.playerY;
+      const dz = o.z;
+      const dist = Math.hypot(dx, dy, dz);
 
-      // Magnet pulls ONLY matching orbs
-      if (isMatch && magnetRange > 0 && dist < magnetRange && o.z < 2 && o.z > -16) {
-        const pull = Math.min(1, dt * 15);
+      // Magnet pulls ONLY matching floating energy cubes (wall blocks stay planted!)
+      if (!o.isWall && isMatch && effectiveMagnet > 0 && dist < effectiveMagnet && o.z < 2 && o.z > -16) {
+        const pull = Math.min(1, dt * 16);
         o.x = THREE.MathUtils.lerp(o.x, this.playerX, pull);
         o.y = THREE.MathUtils.lerp(o.y, this.playerY, pull);
-        o.z = THREE.MathUtils.lerp(o.z, 0, pull * 0.7);
+        o.z = THREE.MathUtils.lerp(o.z, 0, pull * 0.72);
       }
 
-      if (dist >= (isMatch ? pickupRadius : 0.94)) continue;
+      const ndx = o.x - this.playerX;
+      const ndy = o.y - this.playerY;
+      const ndz = o.z;
+      const ndist = Math.hypot(ndx, ndy, ndz);
 
       if (isMatch) {
+        if (o.isWall) {
+          const hitW = (o.halfW + 0.52) * (p === 'slam_radius' ? 1.25 : 1.0);
+          const wallHit =
+            Math.abs(ndx) < hitW &&
+            Math.abs(ndz) < o.halfD + 0.65 &&
+            (this.playerY - BALL_RADIUS < o.height + 0.55 || !this.isGrounded);
+          if (!wallHit) continue;
+          this.stats.smashes += 1;
+          this.shakeAmp = Math.max(this.shakeAmp, 0.08);
+        } else {
+          const airCatch =
+            !this.isGrounded && Math.hypot(ndx, ndz) < pickupRadius * 1.28 && Math.abs(ndy) < 2.65;
+          if (ndist >= pickupRadius && !airCatch) continue;
+        }
+
         o.active = false;
         o.mesh.visible = false;
-        const goldGainRaw = upg.goldMult * (this.surgeActive ? 1.5 : 1.0);
+        const isAerialOrb = !o.isWall && (o.y > 0.9 || !this.isGrounded);
+        const aerialBonusGold = p === 'prism_bonus' && isAerialOrb ? 1 : 0;
+        const goldGainRaw = upg.goldMult * this.ballGoldMult() * (this.surgeActive ? 1.5 : 1.0);
         this.goldCarry += goldGainRaw;
-        const goldGain = Math.max(1, Math.floor(this.goldCarry));
-        this.goldCarry -= goldGain;
+        const goldGain = Math.max(1, Math.floor(this.goldCarry)) + aerialBonusGold;
+        this.goldCarry -= Math.max(1, Math.floor(this.goldCarry));
         this.stats.gems += goldGain;
         this.streak = this.streakTimer > 0 ? this.streak + 1 : 0;
         this.streakTimer = 1.05;
@@ -1243,20 +1441,34 @@ export class GameEngine {
           if (this.combo > this.stats.maxCombo) this.stats.maxCombo = this.combo;
         }
         this.comboTimer = comboDur;
+        const streakMult = p === 'nearmiss_bonus' && this.streak >= 2 ? 1.5 : 1.0;
+        const aerialScoreMult = p === 'prism_bonus' && isAerialOrb ? 1.5 : 1.0;
         const pts = Math.round(
           (this.doubleTimer > 0 ? 2 : 1) *
             (this.surgeActive ? 2 : 1) *
             (25 + this.combo * 8) *
-            this.scoreMult(),
+            this.scoreMult() *
+            streakMult *
+            aerialScoreMult,
         );
         this.stats.score += pts;
         this.bounceScale = 1.24;
-        this.addSurge(0.055);
+        this.addSurge(o.isWall ? 0.075 : 0.055);
         this.sound.playGem(this.streak);
         this.haptics.light();
-        this.particles.burst(o.x, o.y, o.z, BALL_COLORS[o.colorIndex].hex, 10, 7, 0.58);
-        this.particles.burstRing(o.x, Math.max(0.16, o.y - 0.35), o.z, BALL_COLORS[o.colorIndex].hex, 2.2, false);
+        this.particles.burst(o.x, o.y, o.z, BALL_COLORS[o.colorIndex].hex, o.isWall ? 16 : 10, o.isWall ? 9 : 7, o.isWall ? 0.72 : 0.58);
+        this.particles.burstRing(o.x, Math.max(0.16, o.y - 0.35), o.z, BALL_COLORS[o.colorIndex].hex, o.isWall ? 3.2 : 2.2, o.isWall);
         this.checkMissionsLive();
+        continue;
+      }
+
+      if (o.isWall) {
+        const hitWall =
+          Math.abs(ndx) < o.halfW + 0.28 &&
+          Math.abs(ndz) < o.halfD + 0.42 &&
+          this.playerY - BALL_RADIUS < o.height - 0.1;
+        if (!hitWall) continue;
+      } else if (ndist >= 0.94) {
         continue;
       }
 

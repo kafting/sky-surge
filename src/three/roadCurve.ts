@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+export type TrackEventKind = 'none' | 'inverted' | 'corkscrew' | 'tunnel' | 'drop';
+
 export interface CurveSample {
   x: number;
   y: number;
@@ -15,11 +17,26 @@ interface CurveProfile {
   waveAmpY: number;
 }
 
-interface CorkscrewDef {
+interface TrackEventDef {
+  kind: Exclude<TrackEventKind, 'none'>;
   startDist: number;
   length: number;
   dir: number;
 }
+
+const EVENT_ORDER: Array<Exclude<TrackEventKind, 'none'>> = [
+  'tunnel',
+  'inverted',
+  'drop',
+  'corkscrew',
+];
+
+const EVENT_LENGTHS: Record<Exclude<TrackEventKind, 'none'>, number> = {
+  inverted: 145,
+  corkscrew: 105,
+  tunnel: 120,
+  drop: 115,
+};
 
 const PROFILES: CurveProfile[] = [
   { curveX: 0.72, hillY: 0.34, waveAmpX: 2.2, waveAmpY: 1.4 },
@@ -30,7 +47,11 @@ const PROFILES: CurveProfile[] = [
 ];
 
 /**
- * Smooth 3D spline center-line with scheduled C2-continuous 360° Corkscrew barrel rolls.
+ * Smooth 3D spline center-line with dynamic rollercoaster & bullet-train set-pieces:
+ * - inverted: roll smoothly upside-down (180°), ride inverted, roll back upright
+ * - corkscrew: snappy full 360° barrel roll
+ * - tunnel: focused high-speed bullet-train corridor with neon overhead arches
+ * - drop: dramatic rollercoaster crest & steep plunge
  * Anchored precisely at (0, 0) with zero relative twist when z = 0 so collision math is exact!
  */
 export class RoadCurve {
@@ -50,16 +71,24 @@ export class RoadCurve {
 
   private isPlaying = false;
   private travelDist = 0;
-  private corkscrew: CorkscrewDef = { startDist: 175, length: 115, dir: 1 };
+  private eventOrderIdx = 0;
+  private nextEvent: TrackEventDef = { kind: 'tunnel', startDist: 85, length: 120, dir: 1 };
+  private lastActiveEvent: TrackEventKind = 'none';
+  private pendingEventStart: TrackEventKind | null = null;
   private corkscrewCompletedFlag = false;
+  private tunnelBlend = 0;
 
   public reset(isTitle = false): void {
     this.phase = 0;
     this.switchTimer = 0;
     this.isPlaying = !isTitle;
     this.travelDist = 0;
-    this.corkscrew = { startDist: 175, length: 115, dir: 1 };
+    this.eventOrderIdx = 0;
+    this.nextEvent = { kind: 'tunnel', startDist: 85, length: EVENT_LENGTHS.tunnel, dir: 1 };
+    this.lastActiveEvent = 'none';
+    this.pendingEventStart = null;
     this.corkscrewCompletedFlag = false;
+    this.tunnelBlend = 0;
 
     if (isTitle) {
       this.curveX = this.targetCurveX = 0.62;
@@ -81,17 +110,30 @@ export class RoadCurve {
 
     if (isPlaying) {
       this.travelDist += speed * dt;
-      if (this.travelDist > this.corkscrew.startDist + this.corkscrew.length) {
-        this.corkscrewCompletedFlag = true;
-        this.corkscrew = {
-          startDist: this.travelDist + 165 + Math.random() * 85,
-          length: 115,
-          dir: -this.corkscrew.dir,
+      const curEv = this.getActiveEvent();
+
+      if (curEv !== 'none' && curEv !== this.lastActiveEvent) {
+        this.pendingEventStart = curEv;
+      }
+      this.lastActiveEvent = curEv;
+
+      if (this.travelDist > this.nextEvent.startDist + this.nextEvent.length) {
+        if (this.nextEvent.kind === 'inverted' || this.nextEvent.kind === 'corkscrew') {
+          this.corkscrewCompletedFlag = true;
+        }
+        this.eventOrderIdx = (this.eventOrderIdx + 1) % EVENT_ORDER.length;
+        const nextKind = EVENT_ORDER[this.eventOrderIdx];
+        const gap = 105 + Math.random() * 40;
+        this.nextEvent = {
+          kind: nextKind,
+          startDist: this.travelDist + gap,
+          length: EVENT_LENGTHS[nextKind],
+          dir: -this.nextEvent.dir,
         };
       }
 
       this.switchTimer += dt * speed;
-      if (this.switchTimer > 125) {
+      if (this.switchTimer > 115) {
         this.switchTimer = 0;
         this.profileIdx = (this.profileIdx + 1) % PROFILES.length;
         const p = PROFILES[this.profileIdx];
@@ -102,19 +144,92 @@ export class RoadCurve {
       }
     }
 
-    const k = Math.min(1, dt * 0.62);
-    this.curveX = THREE.MathUtils.lerp(this.curveX, this.targetCurveX, k);
-    this.hillY = THREE.MathUtils.lerp(this.hillY, this.targetHillY, k);
-    this.waveAmpX = THREE.MathUtils.lerp(this.waveAmpX, this.targetWaveAmpX, k);
-    this.waveAmpY = THREE.MathUtils.lerp(this.waveAmpY, this.targetWaveAmpY, k);
+    const activeNow = this.getActiveEvent();
+    const targetTunnel = activeNow === 'tunnel' ? 1.0 : 0.0;
+    this.tunnelBlend = THREE.MathUtils.lerp(this.tunnelBlend, targetTunnel, Math.min(1, dt * 3.2));
+
+    let desiredCurveX = this.targetCurveX;
+    let desiredHillY = this.targetHillY;
+    let desiredWaveX = this.targetWaveAmpX;
+    let desiredWaveY = this.targetWaveAmpY;
+
+    if (activeNow === 'tunnel') {
+      // Straighten lateral sway slightly into a crisp bullet-train speed corridor
+      desiredCurveX *= 0.25;
+      desiredWaveX *= 0.3;
+    } else if (activeNow === 'drop') {
+      const u = THREE.MathUtils.clamp(
+        (this.travelDist - this.nextEvent.startDist) / this.nextEvent.length,
+        0,
+        1,
+      );
+      // Steep climb up the crest, then thrilling rollercoaster plunge!
+      desiredHillY = u < 0.38 ? 0.88 : -0.95;
+      desiredWaveY = 2.6;
+    }
+
+    const k = Math.min(1, dt * (activeNow === 'drop' || activeNow === 'tunnel' ? 1.65 : 0.65));
+    this.curveX = THREE.MathUtils.lerp(this.curveX, desiredCurveX, k);
+    this.hillY = THREE.MathUtils.lerp(this.hillY, desiredHillY, k);
+    this.waveAmpX = THREE.MathUtils.lerp(this.waveAmpX, desiredWaveX, k);
+    this.waveAmpY = THREE.MathUtils.lerp(this.waveAmpY, desiredWaveY, k);
+  }
+
+  public getActiveEvent(): TrackEventKind {
+    if (!this.isPlaying) return 'none';
+    if (
+      this.travelDist >= this.nextEvent.startDist &&
+      this.travelDist <= this.nextEvent.startDist + this.nextEvent.length
+    ) {
+      return this.nextEvent.kind;
+    }
+    return 'none';
+  }
+
+  public consumeEventStart(): TrackEventKind | null {
+    if (!this.pendingEventStart) return null;
+    const ev = this.pendingEventStart;
+    this.pendingEventStart = null;
+    return ev;
+  }
+
+  public getTunnelIntensity(): number {
+    return this.tunnelBlend;
+  }
+
+  public getDropPitch(): number {
+    if (this.getActiveEvent() !== 'drop') return 0;
+    const u = THREE.MathUtils.clamp(
+      (this.travelDist - this.nextEvent.startDist) / this.nextEvent.length,
+      0,
+      1,
+    );
+    return u < 0.38 ? 0.38 : -0.55;
   }
 
   private rollAtDist(d: number): number {
-    const { startDist, length, dir } = this.corkscrew;
+    const { kind, startDist, length, dir } = this.nextEvent;
+    if (kind !== 'corkscrew' && kind !== 'inverted') return 0;
     if (d <= startDist || d >= startDist + length) return 0;
     const u = (d - startDist) / length;
-    const ease = u - Math.sin(u * Math.PI * 2) / (Math.PI * 2);
-    return dir * Math.PI * 2 * ease;
+
+    if (kind === 'corkscrew') {
+      const ease = u - Math.sin(u * Math.PI * 2) / (Math.PI * 2);
+      return dir * Math.PI * 2 * ease;
+    }
+
+    // Inverted rollercoaster ride: roll 0->PI (first 25%), hold upside-down (middle 50%), roll PI->2*PI (final 25%)
+    if (u < 0.25) {
+      const t = u / 0.25;
+      const s = 0.5 - 0.5 * Math.cos(t * Math.PI);
+      return dir * Math.PI * s;
+    }
+    if (u <= 0.75) {
+      return dir * Math.PI;
+    }
+    const t = (u - 0.75) / 0.25;
+    const s = 0.5 - 0.5 * Math.cos(t * Math.PI);
+    return dir * (Math.PI + Math.PI * s);
   }
 
   public getWorldRoll(): number {
@@ -123,18 +238,15 @@ export class RoadCurve {
 
   public getRollVelocity(speed: number): number {
     if (!this.isPlaying) return 0;
-    const { startDist, length, dir } = this.corkscrew;
-    if (this.travelDist <= startDist || this.travelDist >= startDist + length) return 0;
-    const u = (this.travelDist - startDist) / length;
-    return dir * ((Math.PI * 2) / length) * (1 - Math.cos(u * Math.PI * 2)) * speed;
+    const d = this.travelDist;
+    const r0 = this.rollAtDist(Math.max(0, d - 0.5));
+    const r1 = this.rollAtDist(d + 0.5);
+    return (r1 - r0) * speed;
   }
 
   public isCorkscrewActive(): boolean {
-    if (!this.isPlaying) return false;
-    return (
-      this.travelDist >= this.corkscrew.startDist &&
-      this.travelDist <= this.corkscrew.startDist + this.corkscrew.length
-    );
+    const ev = this.getActiveEvent();
+    return ev === 'corkscrew' || ev === 'inverted';
   }
 
   public consumeCorkscrewComplete(): boolean {

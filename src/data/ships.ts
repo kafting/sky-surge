@@ -47,10 +47,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#18598a',
     perk: 'combo_time',
     perkDesc: {
-      tr: '+25% Kombo Süresi', en: '+25% Combo Duration', es: '+25% Tiempo Combo', fr: '+25% Durée Combo',
-      de: '+25% Kombozeit', it: '+25% Durata Combo', pt: '+25% Duração Combo', ru: '+25% время комбо',
-      ar: '+25% مدة الكومبو', zh: '+25% 连击时间', ja: 'コンボ時間+25%', ko: '콤보 지속 +25%',
-      hi: '+25% कॉम्बो समय', nl: '+25% Comboduur', pl: '+25% czas kombo', id: '+25% Durasi Kombo',
+      tr: '+50% Kombo + Çevik Dönüş', en: '+50% Combo + Agile Turn', es: '+50% Combo + Giro Ágil', fr: '+50% Combo + Virage Agile',
+      de: '+50% Kombo + Wendig', it: '+50% Combo + Curva Agile', pt: '+50% Combo + Curva Ágil', ru: '+50% комбо + манёвр',
+      ar: '+50% كومبو + التفاف رشيق', zh: '+50% 连击 + 敏捷转向', ja: 'コンボ+50%・俊敏操作', ko: '콤보 +50% · 민첩 회전',
+      hi: '+50% कॉम्बो + तेज़ मोड़', nl: '+50% Combo + Wendbaar', pl: '+50% kombo + zwinny skręt', id: '+50% Kombo + Belok Lincah',
     },
   },
   {
@@ -73,10 +73,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#8a3e10',
     perk: 'start_surge',
     perkDesc: {
-      tr: '+15% Başlangıç Gökkuşağı', en: '+15% Starting Fever', es: '+15% Fiebre Inicial', fr: '+15% Arc-en-ciel Initial',
-      de: '+15% Start-Regenbogen', it: '+15% Arcobaleno Iniziale', pt: '+15% Arco-Íris Inicial', ru: '+15% заряд Радуги',
-      ar: '+15% شحن قوس قزح', zh: '+15% 初始彩虹能量', ja: '開始時レインボー+15%', ko: '시작 피버 +15%',
-      hi: '+15% प्रारंभिक इंद्रधनुष', nl: '+15% Start-Regenboog', pl: '+15% Startowej Tęczy', id: '+15% Awal Pelangi',
+      tr: '+40% Gökkuşağı + %10 Hız', en: '+40% Fever + 10% Speed', es: '+40% Fiebre + 10% Vel.', fr: '+40% Fever + 10% Vitesse',
+      de: '+40% Regenbogen + 10% Tempo', it: '+40% Fever + 10% Velocità', pt: '+40% Fever + 10% Vel.', ru: '+40% Радуга + 10% скорость',
+      ar: '+40% شحن + 10% سرعة', zh: '+40% 彩虹 + 10% 速度', ja: '開始レインボー+40%・速度+10%', ko: '피버 +40% · 속도 +10%',
+      hi: '+40% इंद्रधनुष + 10% गति', nl: '+40% Regenboog + 10% Snelheid', pl: '+40% Tęczy + 10% Prędkości', id: '+40% Pelangi + 10% Laju',
     },
   },
   {
@@ -99,10 +99,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#b83214',
     perk: 'turbo_dur',
     perkDesc: {
-      tr: '+40% Rampa İtkisi', en: '+40% Ramp Boost', es: '+40% Impulso Rampa', fr: '+40% Boost Rampe',
-      de: '+40% Rampenschub', it: '+40% Spinta Rampa', pt: '+40% Impulso Rampa', ru: '+40% буст рампы',
-      ar: '+40% دفعة المنحدر', zh: '+40% 跳台加速', ja: 'ランプ加速+40%', ko: '램프 부스트 +40%',
-      hi: '+40% रैंप बूस्ट', nl: '+40% Schansboost', pl: '+40% Boost Rampy', id: '+40% Dorongan Ramp',
+      tr: '+50% Ok & Rampa Turbo', en: '+50% Arrow & Ramp Turbo', es: '+50% Turbo Flecha/Rampa', fr: '+50% Turbo Flèche/Rampe',
+      de: '+50% Pfeil- & Rampenturbo', it: '+50% Turbo Freccia/Rampa', pt: '+50% Turbo Seta/Rampa', ru: '+50% турбо стрелок и рамп',
+      ar: '+50% توربو الأسهم والمنحدرات', zh: '+50% 箭头与跳台加速', ja: '矢印・ランプ加速+50%', ko: '화살표·램프 터보 +50%',
+      hi: '+50% एरो और रैंप टर्बो', nl: '+50% Pijl- & Schansturbo', pl: '+50% Turbo Strzałek i Ramp', id: '+50% Turbo Panah & Ramp',
     },
   },
   {
@@ -125,10 +125,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#3e4869',
     perk: 'nearmiss_bonus',
     perkDesc: {
-      tr: '+25% Seri Puanı', en: '+25% Streak Bonus', es: '+25% Bono Racha', fr: '+25% Bonus Série',
-      de: '+25% Serienbonus', it: '+25% Bonus Serie', pt: '+25% Bônus Sequência', ru: '+25% бонус серии',
-      ar: '+25% مكافأة السلسلة', zh: '+25% 连击加分', ja: '連続ボーナス+25%', ko: '연속 보너스 +25%',
-      hi: '+25% स्ट्रीक बोनस', nl: '+25% Reeksbonus', pl: '+25% Bonus Serii', id: '+25% Bonus Rentetan',
+      tr: '+50% Seri Puanı', en: '+50% Streak Bonus', es: '+50% Bono Racha', fr: '+50% Bonus Série',
+      de: '+50% Serienbonus', it: '+50% Bonus Serie', pt: '+50% Bônus Sequência', ru: '+50% бонус серии',
+      ar: '+50% مكافأة السلسلة', zh: '+50% 连击加分', ja: '連続ボーナス+50%', ko: '연속 보너스 +50%',
+      hi: '+50% स्ट्रीक बोनस', nl: '+50% Reeksbonus', pl: '+50% Bonus Serii', id: '+50% Bonus Rentetan',
     },
   },
   {
@@ -151,10 +151,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#1c7d9e',
     perk: 'prism_bonus',
     perkDesc: {
-      tr: '+40% Yığın Top Puanı', en: '+40% Stack Bonus', es: '+40% Bono Doble', fr: '+40% Bonus Pile',
-      de: '+40% Stapelbonus', it: '+40% Bonus Pila', pt: '+40% Bônus Pilha', ru: '+40% бонус стопки',
-      ar: '+40% مكافأة الكومة', zh: '+40% 叠加加分', ja: 'スタック加点+40%', ko: '스택 보너스 +40%',
-      hi: '+40% स्टैक बोनस', nl: '+40% Stapelbonus', pl: '+40% Bonus Stosu', id: '+40% Bonus Tumpuk',
+      tr: 'Yüksek Zıplama + %50 Hava Puanı', en: 'High Jump + 50% Air Bonus', es: 'Salto Alto + 50% Aire', fr: 'Haut Saut + 50% Air',
+      de: 'Hochsprung + 50% Luftbonus', it: 'Salto Alto + 50% Aria', pt: 'Salto Alto + 50% Ar', ru: 'Высокий прыжок + 50% воздух',
+      ar: 'قفزة عالية + 50% نقاط جوية', zh: '高跳 + 50% 空中加分', ja: '大ジャンプ・空中+50%', ko: '높은 점프 · 공중 +50%',
+      hi: 'ऊंची छलांग + 50% एयर बोनस', nl: 'Hoge Sprong + 50% Lucht', pl: 'Wyższy Skok + 50% w Powietrzu', id: 'Lompat Tinggi + 50% Udara',
     },
   },
   {
@@ -177,10 +177,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#3b2478',
     perk: 'passive_magnet',
     perkDesc: {
-      tr: 'Pasif Renk Mıknatısı', en: 'Passive Color Magnet', es: 'Imán de Color Pasivo', fr: 'Aimant Couleur Passif',
-      de: 'Passiver Farbmagnet', it: 'Magnete Colore Passivo', pt: 'Ímã de Cor Passivo', ru: 'Пассивный магнит',
-      ar: 'مغناطيس ألوان سلبي', zh: '被动吸色磁铁', ja: '常時カラー磁石', ko: '패시브 컬러 자석',
-      hi: 'पैसिव रंग चुंबक', nl: 'Passieve Kleurmagneet', pl: 'Pasywny Magnes Koloru', id: 'Magnet Warna Pasif',
+      tr: 'Güçlü Renk Mıknatısı', en: 'Strong Color Magnet', es: 'Imán de Color Fuerte', fr: 'Aimant Couleur Fort',
+      de: 'Starker Farbmagnet', it: 'Magnete Colore Forte', pt: 'Ímã de Cor Forte', ru: 'Сильный магнит цвета',
+      ar: 'مغناطيس ألوان قوي', zh: '强力吸色磁铁', ja: '強力カラー磁石', ko: '강력 컬러 자석',
+      hi: 'शक्तिशाली रंग चुंबक', nl: 'Sterke Kleurmagneet', pl: 'Silny Magnes Koloru', id: 'Magnet Warna Kuat',
     },
   },
   {
@@ -203,10 +203,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#0d756f',
     perk: 'surge_charge',
     perkDesc: {
-      tr: '+20% Gökkuşağı Dolumu', en: '+20% Fever Charge', es: '+20% Carga Arcoíris', fr: '+20% Charge Arc-en-ciel',
-      de: '+20% Regenbogenladung', it: '+20% Carica Arcobaleno', pt: '+20% Carga Arco-Íris', ru: '+20% заряд Радуги',
-      ar: '+20% شحن قوس قزح', zh: '+20% 彩虹充能', ja: 'レインボー充電+20%', ko: '피버 충전 +20%',
-      hi: '+20% इंद्रधनुष चार्ज', nl: '+20% Regenbooglading', pl: '+20% Ładowania Tęczy', id: '+20% Isi Pelangi',
+      tr: '+45% Gökkuşağı Dolumu', en: '+45% Fever Charge', es: '+45% Carga Arcoíris', fr: '+45% Charge Arc-en-ciel',
+      de: '+45% Regenbogenladung', it: '+45% Carica Arcobaleno', pt: '+45% Carga Arco-Íris', ru: '+45% заряд Радуги',
+      ar: '+45% شحن قوس قزح', zh: '+45% 彩虹充能', ja: 'レインボー充電+45%', ko: '피버 충전 +45%',
+      hi: '+45% इंद्रधनुष चार्ज', nl: '+45% Regenbooglading', pl: '+45% Ładowania Tęczy', id: '+45% Isi Pelangi',
     },
   },
   {
@@ -229,10 +229,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#5a32a8',
     perk: 'powerup_dur',
     perkDesc: {
-      tr: '+2sn Güçlendirici Süresi', en: '+2s Power-Up Duration', es: '+2s Duración Poderes', fr: '+2s Durée Bonus',
-      de: '+2s Power-up-Dauer', it: '+2s Durata Bonus', pt: '+2s Duração Poderes', ru: '+2с время бонусов',
-      ar: '+2ث مدة المعززات', zh: '+2秒 道具时长', ja: 'アイテム効果+2秒', ko: '파워업 지속 +2초',
-      hi: '+2 सेकंड पावर-अप समय', nl: '+2s Power-up Duur', pl: '+2s Czasu Bonusów', id: '+2dtk Durasi Power-Up',
+      tr: '+4sn Güçlendirici + %25 Altın', en: '+4s Power-Up + 25% Gold', es: '+4s Poderes + 25% Oro', fr: '+4s Bonus + 25% Or',
+      de: '+4s Power-up + 25% Gold', it: '+4s Bonus + 25% Oro', pt: '+4s Poderes + 25% Ouro', ru: '+4с бонусы + 25% золото',
+      ar: '+4ث معززات + 25% ذهب', zh: '+4秒 道具 + 25% 金币', ja: 'アイテム+4秒・金+25%', ko: '파워업 +4초 · 골드 +25%',
+      hi: '+4 से. पावर-अप + 25% सोना', nl: '+4s Bonus + 25% Goud', pl: '+4s Bonusów + 25% Złota', id: '+4dtk Bonus + 25% Emas',
     },
   },
   {
@@ -255,10 +255,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#6c7a9c',
     perk: 'slam_radius',
     perkDesc: {
-      tr: 'Geniş Toplama Alanı', en: 'Wide Pickup Radius', es: 'Radio Amplio', fr: 'Large Zone Capture',
-      de: 'Großer Sammelradius', it: 'Raggio Raccolta Ampio', pt: 'Raio Amplo', ru: 'Широкий радиус сбора',
-      ar: 'نطاق التقاط واسع', zh: '扩大收集范围', ja: '回収範囲拡大', ko: '넓은 수집 범위',
-      hi: 'चौड़ा संग्रह दायरा', nl: 'Brede Verzamelstraal', pl: 'Szerszy Zasięg Zbierania', id: 'Radius Ambil Luas',
+      tr: 'Dev Toplama Alanı + %25 Altın', en: 'Huge Pickup + 25% Gold', es: 'Gran Radio + 25% Oro', fr: 'Large Capture + 25% Or',
+      de: 'Riesenradius + 25% Gold', it: 'Ampio Raggio + 25% Oro', pt: 'Raio Enorme + 25% Ouro', ru: 'Большой сбор + 25% золото',
+      ar: 'نطاق ضخم + 25% ذهب', zh: '超大范围 + 25% 金币', ja: '特大回収・金+25%', ko: '초광역 수집 · 골드 +25%',
+      hi: 'बड़ा दायरा + 25% सोना', nl: 'Grote Straal + 25% Goud', pl: 'Duży Zasięg + 25% Złota', id: 'Radius Besar + 25% Emas',
     },
   },
   {
@@ -281,10 +281,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#4f247a',
     perk: 'score_mult',
     perkDesc: {
-      tr: '1.25x Kalıcı Skor', en: '1.25x Permanent Score', es: '1.25x Puntos Fijos', fr: '1.25x Score Permanent',
-      de: '1,25x Dauerscore', it: '1.25x Punteggio Fisso', pt: '1.25x Pontos Fixos', ru: '1.25x к очкам',
-      ar: '1.25× نقاط دائمة', zh: '永久 1.25倍 得分', ja: 'スコア常時1.25倍', ko: '영구 점수 1.25배',
-      hi: '1.25x स्थायी स्कोर', nl: '1.25x Vaste Score', pl: '1.25x Stałego Wyniku', id: 'Skor Permanen 1.25x',
+      tr: '1.5x Skor + %30 Altın', en: '1.5x Score + 30% Gold', es: '1.5x Puntos + 30% Oro', fr: '1.5x Score + 30% Or',
+      de: '1,5x Score + 30% Gold', it: '1.5x Punteggio + 30% Oro', pt: '1.5x Pontos + 30% Ouro', ru: '1.5x очки + 30% золото',
+      ar: '1.5× نقاط + 30% ذهب', zh: '1.5倍 得分 + 30% 金币', ja: 'スコア1.5倍・金+30%', ko: '점수 1.5배 · 골드 +30%',
+      hi: '1.5x स्कोर + 30% सोना', nl: '1.5x Score + 30% Goud', pl: '1.5x Wynik + 30% Złota', id: 'Skor 1.5x + 30% Emas',
     },
   },
   {
@@ -307,10 +307,10 @@ export const SHIPS: ShipDef[] = [
     secondaryHex: '#1b2f6b',
     perk: 'start_shield',
     perkDesc: {
-      tr: 'Başlangıç Kalkanı + %15 Skor', en: 'Start Shield + 15% Score', es: 'Escudo Inicial + 15%', fr: 'Bouclier Départ + 15%',
-      de: 'Startschild + 15%', it: 'Scudo Iniziale + 15%', pt: 'Escudo Inicial + 15%', ru: 'Щит со старта + 15%',
-      ar: 'درع بداية + 15% نقاط', zh: '开局护盾 + 15%得分', ja: '開始シールド+15%加点', ko: '시작 보호막 + 점수 15%',
-      hi: 'शुरू में शील्ड + 15% स्कोर', nl: 'Startschild + 15% Score', pl: 'Tarcza Start + 15%', id: 'Perisai Awal + 15%',
+      tr: 'Kalkan + 1.5x Skor + %50 Altın', en: 'Shield + 1.5x Score + 50% Gold', es: 'Escudo + 1.5x + 50% Oro', fr: 'Bouclier + 1.5x + 50% Or',
+      de: 'Schild + 1,5x + 50% Gold', it: 'Scudo + 1.5x + 50% Oro', pt: 'Escudo + 1.5x + 50% Ouro', ru: 'Щит + 1.5x + 50% золото',
+      ar: 'درع + 1.5× + 50% ذهب', zh: '护盾 + 1.5倍 + 50% 金币', ja: '盾・1.5倍・金+50%', ko: '보호막 · 1.5배 · 골드 +50%',
+      hi: 'शील्ड + 1.5x + 50% सोना', nl: 'Schild + 1.5x + 50% Goud', pl: 'Tarcza + 1.5x + 50% Złota', id: 'Perisai + 1.5x + 50% Emas',
     },
   },
 ];

@@ -82,53 +82,88 @@ const SKY_FRAG = /* glsl */ `
       col += auroraCol2 * band2 * shimmer2 * skyMask * frontMask * (0.22 + uSurge * 0.12);
     }
 
-    // Iconic Stylized Ringed Synthwave Horizon Sun in upper-center distance
-    vec3 sunDir = normalize(vec3(0.0, 0.24, -1.0));
+    // Complete 3D-lit Saturn in upper-center twilight sky (back ring -> whole sphere -> front ring)
+    vec3 sunDir = normalize(vec3(0.0, 0.25, -1.0));
     float cosAng = dot(dir, sunDir);
     float ang = acos(clamp(cosAng, -1.0, 1.0));
-    float sunRadius = 0.125;
+    float sunRadius = 0.122;
 
-    // Wide soft atmospheric corona halo
-    float corona = exp(-ang * 6.5);
-    vec3 coronaCol = mix(vec3(0.85, 0.20, 0.48), accentA * 0.75, 0.25);
-    col += coronaCol * corona * 0.28;
+    // Soft atmospheric twilight corona behind Saturn
+    float corona = exp(-ang * 6.8);
+    vec3 coronaCol = mix(vec3(0.86, 0.28, 0.56), accentA * 0.72, 0.28);
+    col += coronaCol * corona * 0.26;
 
-    // Tilted delicate planetary ring passing behind/across the sun
+    // Compute local tangent coordinates & tilted planetary ring
+    vec3 rightAxis = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
+    vec3 upAxis = cross(sunDir, rightAxis);
     vec3 rel = dir - sunDir * cosAng;
+    float lx = dot(rel, rightAxis);
+    float ly = dot(rel, upAxis);
+
     float tilt = 0.28;
-    float rx = rel.x * cos(tilt) - rel.y * sin(tilt);
-    float ry = rel.x * sin(tilt) + rel.y * cos(tilt);
-    float ringDist = length(vec2(rx, ry * 4.4));
-    float ringMask = smoothstep(0.245, 0.23, ringDist) * smoothstep(0.155, 0.17, ringDist);
-    float ringBand = 0.65 + 0.35 * sin(ringDist * 140.0);
+    float rx = lx * cos(tilt) - ly * sin(tilt);
+    float ry = lx * sin(tilt) + ly * cos(tilt);
+    float ringDist = length(vec2(rx, ry * 4.2));
+    float outerRing = smoothstep(0.248, 0.236, ringDist) * smoothstep(0.152, 0.164, ringDist);
+    // Crisp Cassini division gap for authentic Saturn silhouette
+    float cassini = 1.0 - smoothstep(0.008, 0.002, abs(ringDist - 0.204));
+    float ringMask = outerRing * cassini;
+    float ringBand = 0.72 + 0.28 * sin(ringDist * 165.0);
     float ringInFront = step(0.0, -ry);
-    float sunDiscMask = smoothstep(sunRadius + 0.006, sunRadius - 0.004, ang);
-    if (cosAng > 0.5) {
-      vec3 ringCol = mix(vec3(0.48, 0.92, 1.0), vec3(1.0, 0.52, 0.84), smoothstep(-0.22, 0.22, rx));
-      col = mix(col, col + ringCol * 0.62 * ringBand, ringMask * (1.0 - sunDiscMask * (1.0 - ringInFront)));
+    float sunDiscMask = smoothstep(sunRadius + 0.004, sunRadius - 0.003, ang);
+
+    vec3 ringCol = mix(
+      vec3(0.54, 0.90, 1.0),
+      mix(vec3(1.0, 0.86, 0.64), vec3(1.0, 0.48, 0.82), smoothstep(-0.08, 0.24, rx)),
+      smoothstep(-0.24, 0.12, rx)
+    );
+    ringCol *= (0.85 + 0.25 * ringBand);
+
+    // Layer 1: Back half of the ring (cleanly behind the sphere)
+    if (cosAng > 0.5 && ringInFront < 0.5) {
+      float backAlpha = ringMask * (1.0 - sunDiscMask) * 0.78;
+      col = mix(col, ringCol * 0.82, backAlpha);
     }
 
-    // Sun disc with warm gold -> coral-pink -> electric magenta gradient & retro scanlines
-    if (sunDiscMask > 0.001) {
-      float localY = clamp((dir.y - (sunDir.y - sunRadius)) / (sunRadius * 2.0), 0.0, 1.0);
-      vec3 sunBot = vec3(0.95, 0.06, 0.38);
-      vec3 sunMid = vec3(0.98, 0.28, 0.16);
-      vec3 sunTop = vec3(1.0, 0.76, 0.18);
-      vec3 sunCol = localY < 0.5
-        ? mix(sunBot, sunMid, localY * 2.0)
-        : mix(sunMid, sunTop, (localY - 0.5) * 2.0);
+    // Layer 2: Whole unbroken 3D-shaded Saturn sphere
+    if (sunDiscMask > 0.001 && cosAng > 0.5) {
+      float nx = lx / sunRadius;
+      float ny = ly / sunRadius;
+      float r2 = nx * nx + ny * ny;
+      float nz = sqrt(max(0.0, 1.0 - r2));
+      vec3 N = normalize(vec3(nx, ny, nz));
 
-      // Clean horizontal synthwave slices on the lower half
-      float slice = sin(localY * 52.0 - uTime * 0.85);
-      float sliceMask = localY < 0.54
-        ? smoothstep(-0.18 + (0.54 - localY) * 0.72, 0.16, slice)
-        : 1.0;
+      // Equatorial cloud bands tilted slightly to match the ring
+      float bandCoord = (ry / sunRadius) * 5.2;
+      float stripe1 = 0.5 + 0.5 * sin(bandCoord * 3.1 + sin(rx * 18.0) * 0.22);
+      float stripe2 = 0.5 + 0.5 * cos(bandCoord * 6.4 - 0.8);
 
-      // Subtle rim glow on the sun edge
-      float rim = smoothstep(sunRadius - 0.025, sunRadius, ang);
-      sunCol += vec3(1.0, 0.85, 0.72) * rim * 0.28;
+      vec3 poleCol = vec3(0.42, 0.22, 0.56);
+      vec3 midBand = vec3(0.96, 0.58, 0.42);
+      vec3 creamBand = vec3(1.0, 0.88, 0.56);
+      vec3 planetCol = mix(midBand, creamBand, stripe1 * 0.65 + stripe2 * 0.2);
+      float polarFade = smoothstep(0.42, 0.96, abs(ry / sunRadius));
+      planetCol = mix(planetCol, poleCol, polarFade * 0.55);
 
-      col = mix(col, sunCol, sunDiscMask * sliceMask);
+      // Subtle shadow cast by the rings onto the planet's equator
+      float ringShadow = 1.0 - smoothstep(0.11, 0.015, abs(ry + 0.014)) * 0.28;
+      planetCol *= ringShadow;
+
+      // 3D directional lighting + gentle limb darkening + warm top-left crescent rim
+      vec3 lightDir = normalize(vec3(-0.38, 0.52, 0.76));
+      float diff = max(0.0, dot(N, lightDir));
+      float limb = pow(max(0.0, nz), 0.48);
+      float fresnel = pow(1.0 - nz, 2.6);
+      vec3 shaded = planetCol * (0.34 + 0.78 * diff) * (0.68 + 0.32 * limb);
+      shaded += vec3(1.0, 0.84, 0.66) * fresnel * (0.18 + 0.25 * diff);
+
+      col = mix(col, shaded, sunDiscMask);
+    }
+
+    // Layer 3: Front half of the ring (cleanly in front of Saturn)
+    if (cosAng > 0.5 && ringInFront > 0.5) {
+      float frontAlpha = ringMask * 0.9;
+      col = mix(col, ringCol, frontAlpha);
     }
 
     // Gentle Fever rainbow shimmer tint

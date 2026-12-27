@@ -66,6 +66,14 @@ export function buildShipRig(shipId: ShipId): ShipRig {
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
   });
+  // Dedicated per-skin signature material NOT overwritten by active gameplay color!
+  const signatureMat = new THREE.MeshStandardMaterial({
+    color: def.accentHex,
+    emissive: def.accentHex,
+    emissiveIntensity: 0.95,
+    metalness: 0.45,
+    roughness: 0.18,
+  });
 
   const accentColor = new THREE.Color(def.accentHex);
   const hsl = { h: 0, s: 0, l: 0 };
@@ -89,8 +97,8 @@ export function buildShipRig(shipId: ShipId): ShipRig {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
       for (const ox of [-0.22, 0.22]) {
         const stripe = new THREE.Mesh(
-          new THREE.TorusGeometry(Math.sqrt(BALL_RADIUS ** 2 - ox ** 2) + 0.012, 0.042, 10, 32),
-          chromeMat,
+          new THREE.TorusGeometry(Math.sqrt(BALL_RADIUS ** 2 - ox ** 2) + 0.012, 0.044, 10, 32),
+          signatureMat,
         );
         stripe.rotation.y = Math.PI / 2;
         stripe.position.x = ox;
@@ -101,7 +109,7 @@ export function buildShipRig(shipId: ShipId): ShipRig {
 
     case 'solaris': {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.056, 10, 40), glowBandMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.06, 10, 40), signatureMat);
       ring.rotation.x = Math.PI / 2 - 0.35;
       orbitGroup.add(ring);
       spinRings.push({ mesh: ring, axis: 'z', speed: 2.2 });
@@ -111,7 +119,7 @@ export function buildShipRig(shipId: ShipId): ShipRig {
     case 'viper': {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
       for (let i = 0; i < 3; i++) {
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.012, 0.032, 10, 36), darkTrimMat);
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.014, 0.036, 10, 36), signatureMat);
         rib.rotation.y = (i * Math.PI) / 3;
         model.add(rib);
       }
@@ -119,8 +127,8 @@ export function buildShipRig(shipId: ShipId): ShipRig {
     }
 
     case 'kuro': {
-      model.add(new THREE.Mesh(sphereGeo, darkTrimMat));
-      const spikeGeo = new THREE.ConeGeometry(0.14, 0.32, 4);
+      model.add(new THREE.Mesh(sphereGeo, mainMat));
+      const spikeGeo = new THREE.ConeGeometry(0.15, 0.36, 4);
       const dirs = [
         [1, 0, 0],
         [-1, 0, 0],
@@ -130,7 +138,7 @@ export function buildShipRig(shipId: ShipId): ShipRig {
         [0, 0, -1],
       ];
       for (const [dx, dy, dz] of dirs) {
-        const sp = new THREE.Mesh(spikeGeo, glowBandMat);
+        const sp = new THREE.Mesh(spikeGeo, signatureMat);
         sp.position.set(dx * 0.66, dy * 0.66, dz * 0.66);
         sp.lookAt(dx * 2, dy * 2, dz * 2);
         sp.rotateX(Math.PI / 2);
@@ -143,32 +151,34 @@ export function buildShipRig(shipId: ShipId): ShipRig {
       const dGeo = new THREE.IcosahedronGeometry(BALL_RADIUS + 0.02, 1);
       model.add(new THREE.Mesh(dGeo, mainMat));
       const wire = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(BALL_RADIUS + 0.05, 1),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.45 }),
+        new THREE.IcosahedronGeometry(BALL_RADIUS + 0.06, 1),
+        new THREE.MeshBasicMaterial({ color: def.accentHex, wireframe: true, transparent: true, opacity: 0.78 }),
       );
       model.add(wire);
       break;
     }
 
     case 'nova_orb': {
-      model.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), glowBandMat));
+      model.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 18), mainMat));
       const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 10, 36), chromeMat);
       orbitGroup.add(r1);
       spinRings.push({ mesh: r1, axis: 'x', speed: 2.2 });
-      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.045, 10, 36), mainMat);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.05, 10, 36), signatureMat);
       orbitGroup.add(r2);
       spinRings.push({ mesh: r2, axis: 'y', speed: -2.6 });
       break;
     }
 
     case 'manta': {
-      model.add(new THREE.Mesh(new THREE.SphereGeometry(0.48, 24, 18), glowBandMat));
+      model.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), mainMat));
       const cage = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(BALL_RADIUS + 0.03, 0),
+        new THREE.IcosahedronGeometry(BALL_RADIUS + 0.05, 0),
         new THREE.MeshStandardMaterial({
-          color: 0x162038,
-          metalness: 0.85,
-          roughness: 0.25,
+          color: def.accentHex,
+          emissive: def.accentHex,
+          emissiveIntensity: 0.85,
+          metalness: 0.75,
+          roughness: 0.2,
           wireframe: true,
         }),
       );
@@ -180,7 +190,7 @@ export function buildShipRig(shipId: ShipId): ShipRig {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
       const pivot = new THREE.Group();
       for (const side of [-1, 1]) {
-        const moon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), glowBandMat);
+        const moon = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), signatureMat);
         moon.position.set(side * 0.96, 0, 0);
         pivot.add(moon);
       }
@@ -191,9 +201,9 @@ export function buildShipRig(shipId: ShipId): ShipRig {
 
     case 'titan': {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
-      const band1 = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.02, 0.08, 10, 24), darkTrimMat);
+      const band1 = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.025, 0.085, 10, 24), signatureMat);
       band1.rotation.x = Math.PI / 2;
-      const band2 = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.02, 0.08, 10, 24), darkTrimMat);
+      const band2 = new THREE.Mesh(new THREE.TorusGeometry(BALL_RADIUS + 0.025, 0.085, 10, 24), darkTrimMat);
       model.add(band1, band2);
       break;
     }
@@ -209,7 +219,9 @@ export function buildShipRig(shipId: ShipId): ShipRig {
         clearcoatRoughness: 0.04,
       });
       model.add(new THREE.Mesh(sphereGeo, glassMat));
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), glowBandMat);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), mainMat);
+      model.add(core);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), signatureMat);
       orbitGroup.add(star);
       spinRings.push({ mesh: star, axis: 'y', speed: 3.8 });
       spinRings.push({ mesh: star, axis: 'x', speed: 2.0 });
@@ -218,11 +230,11 @@ export function buildShipRig(shipId: ShipId): ShipRig {
 
     case 'aether_crown': {
       model.add(new THREE.Mesh(sphereGeo, mainMat));
-      const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.045, 10, 36), glowBandMat);
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.046, 10, 36), glowBandMat);
       r1.rotation.x = Math.PI / 2;
-      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.038, 10, 36), chromeMat);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.042, 10, 36), signatureMat);
       r2.rotation.y = Math.PI / 4;
-      const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.036, 10, 36), glowBandMat);
+      const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.04, 10, 36), signatureMat);
       orbitGroup.add(r1, r2, r3);
       spinRings.push({ mesh: r1, axis: 'z', speed: 2.4 });
       spinRings.push({ mesh: r2, axis: 'x', speed: -2.0 });
